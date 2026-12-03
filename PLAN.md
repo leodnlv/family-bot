@@ -31,38 +31,40 @@ A Telegram family assistant for two people. It is a Go service that runs pi (pi.
 │  ├─ telegram   long-poll, allowlist, commands, callbacks, pins    │
 │  ├─ router     topic → pi worker, pause state, message formatting │
 │  ├─ agent      pi process manager + RPC (JSONL over stdio)        │
-│  ├─ toolapi    HTTP on 127.0.0.1, executes agent tools            │
+│  ├─ tools      MCP server on 127.0.0.1, agent tools               │
 │  ├─ kb         SQLite store, templates, validation, rendering     │
 │  └─ scheduler  reminders (rules + ad hoc), Europe/Amsterdam       │
 │        │ stdio                    ▲ HTTP (localhost + token)       │
 │        ▼                          │                               │
 │  pi --mode rpc  (one per active topic)                            │
-│  └─ familybot.ts extension: a thin proxy that registers tools     │
-│     fetched from toolapi and forwards every call back to Go       │
+│  └─ built-in MCP client → tools (bearer token per process)        │
 │                                                                   │
 │  /data (volume): familybot.db, pi sessions, pi agent dir          │
 └───────────────────────────────────────────────────────────────────┘
 ```
 
-### 2.1 Why a TypeScript proxy extension
-Pi's custom tools are TypeScript extensions. To keep **all logic in Go**, the extension is about 60 lines of generic code:
-1. On startup, it calls `GET /tools` and registers each tool definition (name, description, JSON schema) it gets back.
-2. In `execute`, it POSTs `/tools/{name}` with the arguments and returns the result text.
-3. It sends a `FAMILYBOT_TOKEN` env var on each call. This token is unique per pi process, so Go knows which topic and which triggering user the call belongs to.
-
-The alternative is for Go to serve tools over **MCP**, which pi has built in, so no TypeScript at all. The catch is that pi's MCP config is file-based and shared, which makes per-topic context awkward. The Phase 0 spike will check whether it's viable. If it is, MCP replaces the proxy.
+### 2.1 Tool bridge: MCP
+Go serves the agent's tools over **MCP (streamable HTTP on 127.0.0.1)**. Pi's built-in MCP client connects to it, so there's no TypeScript. Go writes `<agent-dir>/mcp.json` at startup:
+```json
+{"mcpServers": {"familybot": {
+  "url": "http://127.0.0.1:8765",
+  "headers": {"Authorization": "Bearer ${FAMILYBOT_TOKEN}"},
+  "exposure": "direct"}}}
+```
+Each pi process gets its own `FAMILYBOT_TOKEN` env var, and pi expands it into the header. That tells Go which topic and which triggering user every tool call belongs to. `exposure: direct` declares the tools to the model like built-ins, and `--tools 'mcp__familybot__*'` keeps everything else off.
 
 ### 2.2 Pi invocation (locked down)
 ```
 pi --mode rpc \
    --model anthropic/<model> --thinking low \
-   --no-builtin-tools --no-extensions -e /app/ext/familybot.ts \
-   --no-mcp --no-context-files --no-approve \
-   --agent-dir /data/pi-agent --session <file> \
-   --system-prompt /app/prompts/system.md
+   --tools 'mcp__familybot__*' --no-extensions \
+   --no-context-files --no-approve \
+   --agent-dir /data/pi-agent --session-dir /data/pi-agent/sessions \
+   --session-id topic-<thread>-<generation> \
+   --system-prompt <rendered text>
 ```
 - Working directory: an empty directory. No bash, read, write, or edit tools. The only filesystem the agent can reach is what Go exposes through tools.
-- Auth: `ANTHROPIC_API_KEY` env var.
+- Auth: the Claude subscription account, logged in through pi (OAuth). The credentials live in `/data/pi-agent/auth.json`, which is writable so refreshed tokens are saved. Do the login **inside the container** (`docker compose run --rm -it familybot pi`, then `/login`) instead of copying the Mac's `auth.json`. If the host and the container share one refresh token, a refresh on one side may sign the other out.
 - Model: a fast Sonnet-class model with low thinking. The model is configurable.
 
 ## 3. Conversation model
@@ -167,11 +169,10 @@ internal/config/       env parsing
 internal/telegram/     bot wiring, handlers, rendering helpers
 internal/router/       topic routing, pause, envelopes, buffering
 internal/agent/        pi RPC client + worker manager
-internal/toolapi/      HTTP tool server + tool implementations
+internal/tools/        MCP tool server + tool implementations
 internal/kb/           store, migrations, templates, validation, summary render
 internal/scheduler/    reminder engine
-extension/familybot.ts pi tool proxy
-prompts/system.md
+internal/prompt/       system prompt (embedded) + message envelopes
 Dockerfile
 docker-compose.yml
 ```
@@ -179,12 +180,12 @@ docker-compose.yml
 ## 7. Docker
 - Multi-stage build. Stage 1 is `golang` and builds a static binary. Stage 2 is `node:22-slim` (pi needs Node ≥ 22.19), with a pinned version of `@earendil-works/pi-coding-agent` installed via `npm i -g --ignore-scripts`.
 - Runs as non-root with a read-only root filesystem. The only writable path is `/data` (a volume).
-- Env vars: `TELEGRAM_BOT_TOKEN`, `ANTHROPIC_API_KEY`, `CHAT_ID`, `USERS=<id>:<name>,<id>:<name>`, `TZ=Europe/Amsterdam`, `PI_MODEL`.
+- Env vars: `TELEGRAM_BOT_TOKEN`, `CHAT_ID`, `USERS=<id>:<name>,<id>:<name>`, `TZ=Europe/Amsterdam`, `PI_MODEL`.
 - `restart: unless-stopped`. A nightly SQLite backup (`VACUUM INTO`) writes to `/data/backups` and keeps 14 copies.
 
 ## 8. Phases
 
-0. **Spike.** Verify pi RPC in the container: proxy-extension tool calls, `--session` resume, image prompts, and auto-compaction. Evaluate MCP as the alternative to the proxy. Verify that the bot can create topics and pin messages, and sees every group message.
+0. **Spike.** Verify pi RPC in the container: MCP tool calls, `--session-id` resume, image prompts, and auto-compaction. Verify that the bot can create topics and pin messages, and sees every group message.
 1. **Skeleton.** Config, Telegram long polling, the allowlist, the Docker image, and an echo reply in the right topic.
 2. **Agent loop.** RPC client, worker manager, envelopes, the typing indicator, `NO_REPLY`, pause commands, `/reset`, and per-person preferences.
 3. **Knowledge base.** Schema and migrations, templates and validation, KB tools, directory creation and topics, and pinned summaries.
@@ -197,5 +198,4 @@ docker-compose.yml
 1. **Reply language.** Default: always English, even when the message is in Russian. Alternative: mirror the sender's language.
 2. **Default reminder time.** Default: 09:00. Can be set per template.
 3. **Model.** Default: the latest Sonnet with low thinking, for speed. Opus would be smarter, but slower and pricier.
-4. **Auth.** Default: Anthropic API key. Logging in with a Claude Pro/Max subscription through pi isn't confirmed in pi's docs, and it may not be allowed for an always-on bot.
-5. **Pinned summary for General.** Default: none. An optional "upcoming this week" digest could be pinned there.
+4. **Pinned summary for General.** Default: none. An optional "upcoming this week" digest could be pinned there.
