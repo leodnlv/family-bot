@@ -15,6 +15,7 @@ import (
 
 	"github.com/leodnlv/family-bot/internal/agent"
 	"github.com/leodnlv/family-bot/internal/kb"
+	"github.com/leodnlv/family-bot/internal/reminders"
 	"github.com/leodnlv/family-bot/internal/store"
 )
 
@@ -56,7 +57,15 @@ func connect(t *testing.T, token string) (*mcp.ClientSession, *store.Store) {
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	kbs := kb.NewService(st, nopUI{}, func(int, int64, string) {}, time.UTC, log)
-	srv := httptest.NewServer(New(st, kbs, staticCallers{"good": {ThreadID: 0, UserID: 1}}, users, log).Handler())
+	srv := httptest.NewServer(New(Deps{
+		Store:     st,
+		KB:        kbs,
+		Reminders: reminders.New(st, nopUI{}, users, time.UTC, log),
+		Callers:   staticCallers{"good": {ThreadID: 0, UserID: 1}},
+		Users:     users,
+		Location:  time.UTC,
+		Log:       log,
+	}).Handler())
 	t.Cleanup(srv.Close)
 
 	client := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "0"}, nil)
@@ -93,8 +102,8 @@ func TestToolsEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tools.Tools) != 9 {
-		t.Fatalf("expected 9 tools, got %d", len(tools.Tools))
+	if len(tools.Tools) != 12 {
+		t.Fatalf("expected 12 tools, got %d", len(tools.Tools))
 	}
 
 	if out, isErr := call(t, cs, "set_preference", map[string]any{"key": "tone", "value": "short"}); isErr {
@@ -111,6 +120,16 @@ func TestToolsEndToEnd(t *testing.T) {
 	}
 	if out, isErr := call(t, cs, "kb_propose_directory", map[string]any{"slug": "groceries", "title": "Groceries", "template": tmpl}); isErr {
 		t.Fatalf("propose: %s", out)
+	}
+
+	if out, isErr := call(t, cs, "reminder_create", map[string]any{"text": "call mom", "at": "2099-01-01 09:00", "repeat": "weekly"}); isErr || !strings.Contains(out, `"repeat":"weekly"`) {
+		t.Fatalf("reminder_create: %s", out)
+	}
+	if out, isErr := call(t, cs, "reminder_create", map[string]any{"text": "x", "at": "tomorrow"}); !isErr {
+		t.Fatalf("bad time must be a tool error: %s", out)
+	}
+	if out, isErr := call(t, cs, "reminder_cancel", map[string]any{"id": 1}); isErr {
+		t.Fatalf("reminder_cancel: %s", out)
 	}
 
 	if out, isErr := call(t, cs, "kb_upsert_entry", map[string]any{"directory": "missing", "data": map[string]any{"item": "milk"}}); !isErr || !strings.Contains(out, "no directory") {

@@ -20,6 +20,7 @@ import (
 	"github.com/leodnlv/family-bot/internal/config"
 	"github.com/leodnlv/family-bot/internal/kb"
 	"github.com/leodnlv/family-bot/internal/prompt"
+	"github.com/leodnlv/family-bot/internal/reminders"
 	"github.com/leodnlv/family-bot/internal/store"
 	"github.com/leodnlv/family-bot/internal/telegram"
 	"github.com/leodnlv/family-bot/internal/tools"
@@ -102,7 +103,16 @@ func run(log *slog.Logger) error {
 	defer pool.Close()
 
 	kbs := kb.NewService(st, tg, tg.Inject, cfg.Location, log)
-	toolSrv := tools.New(st, kbs, pool, cfg.Users, log)
+	rem := reminders.New(st, tg, cfg.Users, cfg.Location, log)
+	toolSrv := tools.New(tools.Deps{
+		Store:     st,
+		KB:        kbs,
+		Reminders: rem,
+		Callers:   pool,
+		Users:     cfg.Users,
+		Location:  cfg.Location,
+		Log:       log,
+	})
 	ln, err := net.Listen("tcp", cfg.ToolsAddr)
 	if err != nil {
 		return fmt.Errorf("tools listen: %w", err)
@@ -131,7 +141,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("telegram: %w", err)
 	}
-	tg.Attach(api, pool, kbs)
+	tg.Attach(api, pool, kbs, rem)
 
 	me, err := api.GetMe(ctx)
 	if err != nil {
@@ -141,6 +151,8 @@ func run(log *slog.Logger) error {
 		log.Warn("register commands", "err", err)
 	}
 	log.Info("started", "bot", me.Username, "model", cfg.PiModel)
+
+	go rem.Run(ctx)
 
 	api.Start(ctx)
 	log.Info("shutting down")

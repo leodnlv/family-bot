@@ -15,6 +15,7 @@ import (
 	"github.com/leodnlv/family-bot/internal/agent"
 	"github.com/leodnlv/family-bot/internal/kb"
 	"github.com/leodnlv/family-bot/internal/prompt"
+	"github.com/leodnlv/family-bot/internal/reminders"
 	"github.com/leodnlv/family-bot/internal/store"
 )
 
@@ -38,10 +39,11 @@ type Options struct {
 }
 
 type Bot struct {
-	opts  Options
-	api   *bot.Bot
-	agent Agent
-	kb    *kb.Service
+	opts      Options
+	api       *bot.Bot
+	agent     Agent
+	kb        *kb.Service
+	reminders *reminders.Scheduler
 
 	mu         sync.Mutex
 	topicNames map[int]string
@@ -56,10 +58,11 @@ func New(opts Options) *Bot {
 	}
 }
 
-func (b *Bot) Attach(api *bot.Bot, a Agent, kbs *kb.Service) {
+func (b *Bot) Attach(api *bot.Bot, a Agent, kbs *kb.Service, rem *reminders.Scheduler) {
 	b.api = api
 	b.agent = a
 	b.kb = kbs
+	b.reminders = rem
 }
 
 var commands = []models.BotCommand{
@@ -70,6 +73,7 @@ var commands = []models.BotCommand{
 	{Command: "reset", Description: "Start a fresh conversation in this topic"},
 	{Command: "dirs", Description: "List knowledge-base directories"},
 	{Command: "newdir", Description: "Create a directory, e.g. /newdir birthdays"},
+	{Command: "reminders", Description: "Upcoming reminders (next 30 days)"},
 }
 
 func (b *Bot) RegisterCommands(ctx context.Context) error {
@@ -242,6 +246,12 @@ func (b *Bot) handleCommand(ctx context.Context, threadID int, name, cmd string)
 			b.sendPlainHTML(ctx, threadID, reply)
 			return
 		}
+	case "reminders":
+		reply, err = b.listReminders(ctx)
+		if err == nil {
+			b.sendPlainHTML(ctx, threadID, reply)
+			return
+		}
 	}
 	if err != nil {
 		b.opts.Log.Error("command", "cmd", cmd, "err", err)
@@ -290,6 +300,35 @@ func (b *Bot) listDirectories(ctx context.Context) (string, error) {
 	sb.WriteString("<b>Directories</b>\n")
 	for _, d := range dirs {
 		fmt.Fprintf(&sb, "• %s — %d %s\n", html.EscapeString(d.DisplayName()), d.EntryCount, plural(d.EntryCount, "entry", "entries"))
+	}
+	return sb.String(), nil
+}
+
+func (b *Bot) listReminders(ctx context.Context) (string, error) {
+	up, err := b.reminders.Upcoming(ctx, time.Now().In(b.opts.Location), 30*24*time.Hour)
+	if err != nil {
+		return "", err
+	}
+	if len(up) == 0 {
+		return "No reminders in the next 30 days.", nil
+	}
+	var sb strings.Builder
+	sb.WriteString("<b>Upcoming reminders</b> · next 30 days\n")
+	for _, u := range up {
+		fmt.Fprintf(&sb, "\n• <b>%s</b> — %s", u.At.Format("Mon Jan 2, 15:04"), html.EscapeString(u.Text))
+		var meta []string
+		if u.Kind == "rule" {
+			meta = append(meta, u.Where)
+		} else {
+			if u.Repeat != "" {
+				meta = append(meta, u.Repeat)
+			}
+			if u.SetBy != "" {
+				meta = append(meta, "by "+u.SetBy)
+			}
+			meta = append(meta, fmt.Sprintf("#%d", u.ID))
+		}
+		fmt.Fprintf(&sb, " <i>(%s)</i>", html.EscapeString(strings.Join(meta, ", ")))
 	}
 	return sb.String(), nil
 }

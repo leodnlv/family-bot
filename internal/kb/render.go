@@ -43,6 +43,15 @@ func lineFuncs(now time.Time) template.FuncMap {
 			}
 			return 0
 		},
+		// when describes the next occurrence relative to today: "today", "tomorrow", "in 3 days".
+		"when": func(v any) string {
+			s, _ := v.(string)
+			d, err := ParseAnnualDate(s)
+			if err != nil {
+				return ""
+			}
+			return Relative(d.DaysUntil(now))
+		},
 		"join": func(v any) string {
 			items, _ := v.([]any)
 			parts := make([]string, len(items))
@@ -260,6 +269,17 @@ func DescribeTemplate(t Template) string {
 }
 
 const DefaultReminderTime = "09:00"
+
+func Relative(days int) string {
+	switch days {
+	case 0:
+		return "today"
+	case 1:
+		return "tomorrow"
+	default:
+		return fmt.Sprintf("in %d days", days)
+	}
+}
 
 func plural(n int, one, many string) string {
 	if n == 1 {

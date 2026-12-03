@@ -36,7 +36,7 @@ type Field struct {
 
 type Summary struct {
 	Sort string `json:"sort,omitempty" jsonschema:"how the pinned summary is ordered: <field> ascending, -<field> descending, or next:<field> for upcoming-first on date/annual_date fields"`
-	Line string `json:"line,omitempty" jsonschema:"Go text/template for one summary line, rendered as Telegram HTML. Fields are {{.field}}. Functions: date (Mar 14), days (days until next occurrence), age (age reached at next occurrence, 0 if birth year unknown), join (lists). Example: <b>{{.name}}</b> — {{date .birthday}}{{if age .birthday}} (turns {{age .birthday}}){{end}}. Omit for a default line."`
+	Line string `json:"line,omitempty" jsonschema:"Go text/template for one summary line, rendered as Telegram HTML. Fields are {{.field}}. Functions: date (Mar 14), days (days until next occurrence), when (today / tomorrow / in N days), age (age reached at next occurrence, 0 if birth year unknown), join (lists). Example: <b>{{.name}}</b> — {{date .birthday}}{{if age .birthday}} (turns {{age .birthday}}){{end}}. Omit for a default line."`
 }
 
 type ReminderRule struct {

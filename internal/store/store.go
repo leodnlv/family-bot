@@ -63,6 +63,22 @@ var migrations = []string{
 		created_at  TEXT NOT NULL DEFAULT (datetime('now')),
 		resolved_at TEXT
 	);`,
+	`CREATE TABLE reminders (
+		id         INTEGER PRIMARY KEY,
+		text       TEXT NOT NULL,
+		thread_id  INTEGER NOT NULL,
+		anchor_at  TEXT NOT NULL,
+		next_at    TEXT NOT NULL,
+		recurrence TEXT NOT NULL DEFAULT '',
+		seq        INTEGER NOT NULL DEFAULT 0,
+		created_by INTEGER NOT NULL,
+		created_at TEXT NOT NULL DEFAULT (datetime('now')),
+		done_at    TEXT
+	);
+	CREATE TABLE reminder_log (
+		key      TEXT PRIMARY KEY,
+		fired_at TEXT NOT NULL DEFAULT (datetime('now'))
+	);`,
 }
 
 func Open(path string) (*Store, error) {

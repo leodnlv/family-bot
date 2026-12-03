@@ -92,9 +92,9 @@ directories   (id PK, slug UNIQUE, title, emoji, thread_id, template JSON,
                summary_msg_id, created_by, created_at, deleted_at)
 entries       (id PK, directory_id FK, data JSON, created_by, updated_by,
                created_at, updated_at, deleted_at)
-reminders     (id PK, kind 'rule'|'adhoc', directory_id NULL, entry_id NULL,
-               text, next_fire_at, recurrence TEXT NULL, thread_id,
-               created_by, last_fired_at)
+reminders     (id PK, text, thread_id, anchor_at, next_at, recurrence, seq,
+               created_by, done_at)          -- ad-hoc only
+reminder_log  (key PK, fired_at)             -- dedupe for rule reminders
 pending       (id PK, kind 'confirm_delete'|'confirm_template'|'question',
                payload JSON, chat_msg_id, thread_id, expires_at)
 settings      (key PK, value)   -- e.g. global pause
@@ -141,18 +141,18 @@ Every directory topic has one pinned message. Go renders it **deterministically*
 | `kb_delete_entry(id)` / `kb_delete_directory(slug)` | **only creates a pending confirmation.** Go performs the delete when the button is pressed |
 | `kb_propose_directory` / `kb_propose_template_change` | confirmation buttons, as in §5.1 |
 | `ask_user(question, options[])` | inline buttons. **Doesn't block.** The press arrives later as a new message: `[button: "Yes" pressed by Leonid]` |
-| `reminder_create(text, at, recurrence?)` / `reminder_list` / `reminder_cancel` | ad-hoc reminders |
+| `reminder_create(text, at, repeat?)` / `reminder_list` / `reminder_cancel` | ad-hoc reminders; the list also shows upcoming rule reminders |
 | `person_set_preference(key, value)` | for the triggering person only |
 
 Replies: the agent's final assistant text is sent to the topic. If the final text is exactly `NO_REPLY`, nothing is sent. The system prompt tells the agent to use it when y'all are talking to each other and not to the bot.
 
 ### 5.4 Reminders
-- A scheduler ticks every minute in `Europe/Amsterdam` and fires anything that's due.
-- Rule-based reminders are generated from template rules for each entry. They're recomputed whenever an entry changes, and annual rules roll forward after they fire.
-- Ad-hoc reminders come from the `reminder_create` tool.
+- A scheduler checks every 30 seconds, in `Europe/Amsterdam` time.
+- **Rule reminders** are computed on the fly from each entry's date field and its directory template's rules. No reminder rows are stored. A `reminder_log` table keyed by `(directory, entry, rule, offset, occurrence date)` makes each one fire once, and editing a date needs no bookkeeping. Rule reminders post only in their directory's topic.
+- **Ad-hoc reminders** (`reminder_create`) are stored in a `reminders` table with an optional repeat: daily, weekly, monthly or yearly. They post in the topic where they were created. Repeats keep the same clock time across DST, and monthly ones clamp to month ends (Jan 31 → Feb 28 → Mar 31). Cancelling one doesn't need a confirmation.
 - The reminder text is a template render, with no LLM, so reminders are cheap and reliable.
-- Rule reminders post **only in their directory's topic**. Ad-hoc reminders post in the topic where they were created.
-- Pausing doesn't affect reminders. Missed reminders are caught up on startup if they're less than 24 hours late.
+- Pausing doesn't affect reminders. A reminder up to 24 hours late (after downtime) is still sent; older ones are skipped, never replayed.
+- `/reminders` lists everything due in the next 30 days.
 
 ### 5.5 Telegram details
 - Library: `github.com/go-telegram/bot`. It supports forum topics, callbacks, and pins.
