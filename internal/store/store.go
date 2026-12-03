@@ -28,6 +28,41 @@ var migrations = []string{
 		key   TEXT PRIMARY KEY,
 		value TEXT NOT NULL
 	);`,
+	`CREATE TABLE directories (
+		id             INTEGER PRIMARY KEY,
+		slug           TEXT NOT NULL,
+		title          TEXT NOT NULL,
+		emoji          TEXT NOT NULL DEFAULT '',
+		thread_id      INTEGER NOT NULL,
+		template       TEXT NOT NULL,
+		summary_msg_id INTEGER NOT NULL DEFAULT 0,
+		created_by     INTEGER NOT NULL,
+		created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+		deleted_at     TEXT
+	);
+	CREATE UNIQUE INDEX directories_slug ON directories(slug) WHERE deleted_at IS NULL;
+	CREATE INDEX directories_thread ON directories(thread_id);
+	CREATE TABLE entries (
+		id           INTEGER PRIMARY KEY,
+		directory_id INTEGER NOT NULL REFERENCES directories(id),
+		data         TEXT NOT NULL,
+		created_by   INTEGER NOT NULL,
+		updated_by   INTEGER NOT NULL,
+		created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+		updated_at   TEXT NOT NULL DEFAULT (datetime('now')),
+		deleted_at   TEXT
+	);
+	CREATE INDEX entries_directory ON entries(directory_id) WHERE deleted_at IS NULL;
+	CREATE TABLE pending (
+		id          INTEGER PRIMARY KEY,
+		kind        TEXT NOT NULL,
+		payload     TEXT NOT NULL,
+		thread_id   INTEGER NOT NULL,
+		message_id  INTEGER NOT NULL DEFAULT 0,
+		created_by  INTEGER NOT NULL,
+		created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+		resolved_at TEXT
+	);`,
 }
 
 func Open(path string) (*Store, error) {

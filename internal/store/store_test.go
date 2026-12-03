@@ -77,3 +77,67 @@ func TestPreferences(t *testing.T) {
 		}
 	}
 }
+
+func TestDirectoriesAndEntries(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+
+	id, err := s.CreateDirectory(ctx, Directory{Slug: "birthdays", Title: "Birthdays", Emoji: "🎂", ThreadID: 42, Template: []byte(`{"fields":[]}`)}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateDirectory(ctx, Directory{Slug: "birthdays", Title: "Dup", ThreadID: 43, Template: []byte(`{}`)}, 1); err == nil {
+		t.Fatal("expected duplicate slug error")
+	}
+
+	e1, _ := s.InsertEntry(ctx, id, map[string]any{"name": "Bob"}, 1)
+	e2, _ := s.InsertEntry(ctx, id, map[string]any{"name": "Alice"}, 2)
+	if err := s.UpdateEntry(ctx, e1, map[string]any{"name": "Robert"}, 2); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteEntry(ctx, e2); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := s.DirectoryByThread(ctx, 42)
+	if err != nil || d.Slug != "birthdays" || d.EntryCount != 1 || d.DisplayName() != "🎂 Birthdays" {
+		t.Fatalf("directory: %+v %v", d, err)
+	}
+	e, err := s.Entry(ctx, id, e1)
+	if err != nil || e.Data["name"] != "Robert" || e.UpdatedBy != 2 {
+		t.Fatalf("entry: %+v %v", e, err)
+	}
+	if _, err := s.Entry(ctx, id, e2); err != ErrNotFound {
+		t.Fatalf("deleted entry: %v", err)
+	}
+
+	if err := s.DeleteDirectory(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DirectoryBySlug(ctx, "birthdays"); err != ErrNotFound {
+		t.Fatalf("deleted directory: %v", err)
+	}
+	if _, err := s.CreateDirectory(ctx, Directory{Slug: "birthdays", Title: "Again", ThreadID: 44, Template: []byte(`{}`)}, 1); err != nil {
+		t.Fatalf("slug should be reusable after delete: %v", err)
+	}
+}
+
+func TestPendingResolvesOnce(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+
+	id, err := s.CreatePending(ctx, Pending{Kind: "confirm", Payload: []byte(`{}`), ThreadID: 1, CreatedBy: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.ResolvePending(ctx, id); !ok || err != nil {
+		t.Fatalf("first resolve: %v %v", ok, err)
+	}
+	if ok, _ := s.ResolvePending(ctx, id); ok {
+		t.Fatal("second resolve should be a no-op")
+	}
+	p, err := s.Pending(ctx, id)
+	if err != nil || !p.Resolved {
+		t.Fatalf("pending: %+v %v", p, err)
+	}
+}

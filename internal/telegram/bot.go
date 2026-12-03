@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"fmt"
+	"html"
 	"log/slog"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"github.com/go-telegram/bot/models"
 
 	"github.com/leodnlv/family-bot/internal/agent"
+	"github.com/leodnlv/family-bot/internal/kb"
 	"github.com/leodnlv/family-bot/internal/prompt"
 	"github.com/leodnlv/family-bot/internal/store"
 )
@@ -39,6 +41,7 @@ type Bot struct {
 	opts  Options
 	api   *bot.Bot
 	agent Agent
+	kb    *kb.Service
 
 	mu         sync.Mutex
 	topicNames map[int]string
@@ -53,9 +56,10 @@ func New(opts Options) *Bot {
 	}
 }
 
-func (b *Bot) Attach(api *bot.Bot, a Agent) {
+func (b *Bot) Attach(api *bot.Bot, a Agent, kbs *kb.Service) {
 	b.api = api
 	b.agent = a
+	b.kb = kbs
 }
 
 var commands = []models.BotCommand{
@@ -64,6 +68,8 @@ var commands = []models.BotCommand{
 	{Command: "pause_all", Description: "Stop replying everywhere"},
 	{Command: "resume_all", Description: "Resume replying everywhere"},
 	{Command: "reset", Description: "Start a fresh conversation in this topic"},
+	{Command: "dirs", Description: "List knowledge-base directories"},
+	{Command: "newdir", Description: "Create a directory, e.g. /newdir birthdays"},
 }
 
 func (b *Bot) RegisterCommands(ctx context.Context) error {
@@ -85,6 +91,11 @@ func (b *Bot) Handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 		return
 	}
 
+	if u.CallbackQuery != nil {
+		b.handleCallback(ctx, u.CallbackQuery, name)
+		return
+	}
+
 	msg := u.Message
 	if msg == nil {
 		return
@@ -100,14 +111,17 @@ func (b *Bot) Handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 		return
 	}
 
-	if cmd, ok := parseCommand(text); ok {
-		b.handleCommand(ctx, threadID, name, cmd)
-		return
+	if cmd, arg, ok := parseCommand(text); ok {
+		if cmd != "newdir" {
+			b.handleCommand(ctx, threadID, name, cmd)
+			return
+		}
+		text = "Please set up a new knowledge-base directory: " + arg + ". Propose a sensible template."
 	}
 
 	env := prompt.Envelope{
 		From:    name,
-		Topic:   b.topicName(threadID),
+		Topic:   b.topicName(ctx, threadID),
 		At:      time.Unix(int64(msg.Date), 0).In(b.opts.Location),
 		ReplyTo: replyText(msg),
 		Text:    text,
@@ -159,9 +173,12 @@ func (b *Bot) rememberTopicName(msg *models.Message, threadID int) {
 	b.mu.Unlock()
 }
 
-func (b *Bot) topicName(threadID int) string {
+func (b *Bot) topicName(ctx context.Context, threadID int) string {
 	if threadID == 0 {
 		return generalTopic
+	}
+	if d, err := b.opts.Store.DirectoryByThread(ctx, threadID); err == nil {
+		return fmt.Sprintf("%s (directory: %s)", d.DisplayName(), d.Slug)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -184,18 +201,18 @@ func replyText(msg *models.Message) string {
 	return r.Caption
 }
 
-func parseCommand(text string) (string, bool) {
+func parseCommand(text string) (cmd, arg string, ok bool) {
 	if !strings.HasPrefix(text, "/") {
-		return "", false
+		return "", "", false
 	}
-	word, _, _ := strings.Cut(text[1:], " ")
+	word, arg, _ := strings.Cut(text[1:], " ")
 	word, _, _ = strings.Cut(word, "@")
 	for _, c := range commands {
 		if c.Command == word {
-			return word, true
+			return word, strings.TrimSpace(arg), true
 		}
 	}
-	return "", false
+	return "", "", false
 }
 
 func (b *Bot) handleCommand(ctx context.Context, threadID int, name, cmd string) {
@@ -219,6 +236,12 @@ func (b *Bot) handleCommand(ctx context.Context, threadID int, name, cmd string)
 		b.agent.Reset(threadID)
 		b.takeBuffered(threadID)
 		reply = "🧹 Fresh start in this topic — I've forgotten our conversation here."
+	case "dirs":
+		reply, err = b.listDirectories(ctx)
+		if err == nil {
+			b.sendPlainHTML(ctx, threadID, reply)
+			return
+		}
 	}
 	if err != nil {
 		b.opts.Log.Error("command", "cmd", cmd, "err", err)
@@ -253,6 +276,129 @@ func (b *Bot) takeBuffered(threadID int) []string {
 	buf := b.buffered[threadID]
 	delete(b.buffered, threadID)
 	return buf
+}
+
+func (b *Bot) listDirectories(ctx context.Context) (string, error) {
+	dirs, err := b.opts.Store.Directories(ctx)
+	if err != nil {
+		return "", err
+	}
+	if len(dirs) == 0 {
+		return "No directories yet. Try <code>/newdir birthdays</code>.", nil
+	}
+	var sb strings.Builder
+	sb.WriteString("<b>Directories</b>\n")
+	for _, d := range dirs {
+		fmt.Fprintf(&sb, "• %s — %d %s\n", html.EscapeString(d.DisplayName()), d.EntryCount, plural(d.EntryCount, "entry", "entries"))
+	}
+	return sb.String(), nil
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
+func (b *Bot) handleCallback(ctx context.Context, cq *models.CallbackQuery, name string) {
+	msg := cq.Message.Message
+	if msg == nil || msg.Chat.ID != b.opts.ChatID {
+		return
+	}
+	toast := b.kb.HandleButton(ctx, cq.Data, cq.From.ID, name)
+	if _, err := b.api.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{
+		CallbackQueryID: cq.ID,
+		Text:            toast,
+	}); err != nil {
+		b.opts.Log.Warn("answer callback", "err", err)
+	}
+}
+
+// Inject feeds an event (e.g. a button press) into the topic's agent conversation.
+func (b *Bot) Inject(threadID int, userID int64, text string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if paused, err := b.paused(ctx, threadID); err != nil || paused {
+		return
+	}
+	b.agent.Submit(threadID, agent.Message{UserID: userID, Envelope: text})
+}
+
+// CreateTopic implements kb.UI.
+func (b *Bot) CreateTopic(ctx context.Context, name string) (int, error) {
+	t, err := b.api.CreateForumTopic(ctx, &bot.CreateForumTopicParams{ChatID: b.opts.ChatID, Name: name})
+	if err != nil {
+		return 0, err
+	}
+	b.mu.Lock()
+	b.topicNames[t.MessageThreadID] = name
+	b.mu.Unlock()
+	return t.MessageThreadID, nil
+}
+
+// DeleteTopic implements kb.UI.
+func (b *Bot) DeleteTopic(ctx context.Context, threadID int) error {
+	_, err := b.api.DeleteForumTopic(ctx, &bot.DeleteForumTopicParams{ChatID: b.opts.ChatID, MessageThreadID: threadID})
+	return err
+}
+
+// SendHTML implements kb.UI.
+func (b *Bot) SendHTML(ctx context.Context, threadID int, text string, buttons []kb.Button) (int, error) {
+	params := &bot.SendMessageParams{
+		ChatID:          b.opts.ChatID,
+		MessageThreadID: threadID,
+		Text:            text,
+		ParseMode:       models.ParseModeHTML,
+	}
+	if len(buttons) > 0 {
+		params.ReplyMarkup = keyboard(buttons)
+	}
+	m, err := b.api.SendMessage(ctx, params)
+	if err != nil {
+		return 0, err
+	}
+	return m.ID, nil
+}
+
+// EditHTML implements kb.UI.
+func (b *Bot) EditHTML(ctx context.Context, msgID int, text string) error {
+	_, err := b.api.EditMessageText(ctx, &bot.EditMessageTextParams{
+		ChatID:      b.opts.ChatID,
+		MessageID:   msgID,
+		Text:        text,
+		ParseMode:   models.ParseModeHTML,
+		ReplyMarkup: &models.InlineKeyboardMarkup{InlineKeyboard: [][]models.InlineKeyboardButton{}},
+	})
+	return err
+}
+
+// Pin implements kb.UI.
+func (b *Bot) Pin(ctx context.Context, msgID int) error {
+	_, err := b.api.PinChatMessage(ctx, &bot.PinChatMessageParams{
+		ChatID:              b.opts.ChatID,
+		MessageID:           msgID,
+		DisableNotification: true,
+	})
+	return err
+}
+
+// keyboard lays out buttons two per row when labels are short, otherwise one per row.
+func keyboard(buttons []kb.Button) *models.InlineKeyboardMarkup {
+	perRow := 2
+	for _, btn := range buttons {
+		if len([]rune(btn.Text)) > 16 {
+			perRow = 1
+		}
+	}
+	var rows [][]models.InlineKeyboardButton
+	for i, btn := range buttons {
+		if i%perRow == 0 {
+			rows = append(rows, nil)
+		}
+		rows[len(rows)-1] = append(rows[len(rows)-1], models.InlineKeyboardButton{Text: btn.Text, CallbackData: btn.Data})
+	}
+	return &models.InlineKeyboardMarkup{InlineKeyboard: rows}
 }
 
 // Working implements agent.Hooks.
@@ -292,6 +438,12 @@ func (b *Bot) Done(threadID int, batch []agent.Message, reply string, err error)
 		return
 	}
 	b.sendHTML(ctx, threadID, reply)
+}
+
+func (b *Bot) sendPlainHTML(ctx context.Context, threadID int, text string) {
+	if _, err := b.SendHTML(ctx, threadID, text, nil); err != nil {
+		b.opts.Log.Error("send", "thread_id", threadID, "err", err)
+	}
 }
 
 func (b *Bot) send(ctx context.Context, threadID int, text string) {

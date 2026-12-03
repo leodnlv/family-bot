@@ -18,6 +18,7 @@ import (
 
 	"github.com/leodnlv/family-bot/internal/agent"
 	"github.com/leodnlv/family-bot/internal/config"
+	"github.com/leodnlv/family-bot/internal/kb"
 	"github.com/leodnlv/family-bot/internal/prompt"
 	"github.com/leodnlv/family-bot/internal/store"
 	"github.com/leodnlv/family-bot/internal/telegram"
@@ -100,7 +101,8 @@ func run(log *slog.Logger) error {
 	})
 	defer pool.Close()
 
-	toolSrv := tools.New(st, pool, log)
+	kbs := kb.NewService(st, tg, tg.Inject, cfg.Location, log)
+	toolSrv := tools.New(st, kbs, pool, cfg.Users, log)
 	ln, err := net.Listen("tcp", cfg.ToolsAddr)
 	if err != nil {
 		return fmt.Errorf("tools listen: %w", err)
@@ -129,7 +131,7 @@ func run(log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("telegram: %w", err)
 	}
-	tg.Attach(api, pool)
+	tg.Attach(api, pool, kbs)
 
 	me, err := api.GetMe(ctx)
 	if err != nil {

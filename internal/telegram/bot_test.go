@@ -13,12 +13,15 @@ func TestParseCommand(t *testing.T) {
 		"/resume_all@any_bot x": "resume_all",
 	}
 	for in, want := range cases {
-		if got, ok := parseCommand(in); !ok || got != want {
+		if got, _, ok := parseCommand(in); !ok || got != want {
 			t.Errorf("parseCommand(%q) = %q, %v", in, got, ok)
 		}
 	}
+	if _, arg, _ := parseCommand("/newdir  gift ideas "); arg != "gift ideas" {
+		t.Errorf("newdir arg = %q", arg)
+	}
 	for _, in := range []string{"pause", "/unknown", "hello /pause"} {
-		if _, ok := parseCommand(in); ok {
+		if _, _, ok := parseCommand(in); ok {
 			t.Errorf("parseCommand(%q) should not match", in)
 		}
 	}
