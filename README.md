@@ -1,1 +1,89 @@
 # family-bot
+
+A Telegram family assistant that runs in a private group with Topics. It keeps lists such as birthdays and sends reminders. It's built on Claude through [pi](https://pi.dev). See `PLAN.md` for the design and `AGENTS.md` for the code layout.
+
+## Prerequisites
+
+- Go (the version in `go.mod`): `brew install go`
+- `pi` on `PATH`
+- A Claude account for pi to log in with
+
+## 1. Telegram setup
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy the token.
+2. In BotFather, run `/setprivacy`, pick your bot, and choose **Disable**. This lets the bot see every message in the group.
+3. Create a group, open its settings, and turn on **Topics**. That makes it a forum supergroup.
+4. Add the bot to the group and make it an **admin** with **Manage Topics** and **Pin Messages**.
+
+## 2. Configure
+
+```fish
+cp .env.example .env
+```
+
+Set `TELEGRAM_BOT_TOKEN` in `.env`. Leave `CHAT_ID` and `USERS` empty for now.
+
+## 3. Find the chat and user IDs
+
+```fish
+env (grep -v '^#' .env | grep .) go run ./cmd/familybot
+```
+
+With `CHAT_ID` or `USERS` empty, the bot runs in **discovery mode**. Each person sends a message in the group, and the bot logs `chat_id` and `user_id` for every message. Stop it with Ctrl+C and fill in `.env`:
+
+```
+CHAT_ID=-100xxxxxxxxxx
+USERS=111111111:Alice,222222222:Bob
+```
+
+## 4. Log pi in
+
+The bot runs pi with its own config dir, `./data/pi-agent`, so pi has to be logged in there. Your normal `~/.pi` login isn't used.
+
+```fish
+pi --agent-dir ./data/pi-agent
+```
+
+In pi, run `/login`, pick Anthropic, finish the login, and then quit.
+
+## 5. Run
+
+```fish
+env (grep -v '^#' .env | grep .) go run ./cmd/familybot
+```
+
+To run a built binary instead:
+
+```fish
+go build -o familybot ./cmd/familybot
+env (grep -v '^#' .env | grep .) ./familybot
+```
+
+Try it: in the General topic, type `/newdir birthdays`, or just say "let's track birthdays".
+
+Commands: `/newdir`, `/dirs`, `/reminders`, `/pause`, `/resume`, `/pause_all`, `/resume_all`, `/reset`.
+
+## Optional settings
+
+These go in `.env`. Defaults are in `.env.example`.
+
+| Var | Default | |
+|---|---|---|
+| `DATA_DIR` | `./data` | SQLite DB, pi config, and sessions |
+| `PI_BIN` | `pi` | Path to the pi binary |
+| `PI_MODEL` | `anthropic/claude-sonnet-5-5` | Model the agent uses |
+| `PI_THINKING` | `low` | Thinking level |
+| `TIMEZONE` | `Europe/Amsterdam` | Used for reminders and dates |
+| `TOOLS_ADDR` | `127.0.0.1:8765` | Local MCP tool server |
+| `DEBUG` | | Set to anything for debug logs |
+
+## Development
+
+```fish
+go test ./...
+go vet ./...
+```
+
+The tests need no Telegram connection and no pi.
+
+Docker support is planned but not added yet (see `PLAN.md §7`).
