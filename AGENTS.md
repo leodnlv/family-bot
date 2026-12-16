@@ -1,0 +1,89 @@
+# family-bot
+
+A Telegram assistant for a two-person family. It runs in one private supergroup that has Topics turned on. The bot keeps a structured knowledge base, called "directories", for things like birthdays. Each directory gets its own topic with a pinned summary. The bot also sends reminders and chats in natural language (it understands Russian and English and replies in English).
+
+How it works: a Go service runs `pi --mode rpc` worker processes (Claude) and gives them tools over MCP. It stores everything in SQLite. It is meant to run in Docker on a home Mac mini, using long polling.
+
+`PLAN.md` has the full design: UX decisions, architecture, data model, behaviors, and phases. Read it before you change behavior. Where the code and `PLAN.md` disagree, the code is the truth.
+
+## Architecture
+
+```
+Telegram ──long poll──▶ telegram.Bot ──▶ agent.Pool ──stdio JSONL──▶ pi --mode rpc (one per topic)
+                            │                                             │
+                            │                          MCP over HTTP (bearer token per process)
+                            ▼                                             ▼
+                      kb.Service ◀──────────────────────────────── tools.Server (127.0.0.1:8765)
+                      reminders.Scheduler                                 │
+                            └──────────────▶ store (SQLite) ◀─────────────┘
+```
+
+- **One pi worker per topic.** A worker starts on the first message and is killed after 15 minutes idle. Messages in the same topic run one at a time, and different topics run in parallel. Sessions resume by `--session-id topic-<thread>-<gen>`. `/reset` bumps `gen`, which starts a fresh session.
+- **Pi is locked down.** It runs with `--tools 'mcp__familybot__*'`, `--no-extensions` (only `builtin:mcp`), and `--no-context-files`, inside an empty work dir. The agent can't touch the filesystem. It acts only through the Go tools.
+- **Tool bridge.** At startup, Go writes `<data>/pi-agent/mcp.json`. Each pi process gets its own `FAMILYBOT_TOKEN`, which tells Go which topic and which user a tool call belongs to.
+- **Go code enforces safety, not the LLM.** Deletes, new directories, and template changes only create a `pending` row with confirmation buttons. Go does the actual change when someone presses the button.
+- **No LLM in deterministic output.** Pinned summaries and reminder texts are rendered from Go templates.
+- **Silence.** If the agent's final text is exactly `NO_REPLY`, nothing is posted.
+
+## Layout
+
+```
+cmd/familybot/main.go    wiring: config → store → telegram → agent pool → kb/reminders → MCP server → bot start
+                         also discovery mode (no CHAT_ID/USERS: only logs chat and user IDs)
+internal/config/         env parsing (USERS="id:name,id:name")
+internal/telegram/       updates, allowlist, commands, buttons, pins, typing indicator, paused-message buffer,
+                         message splitting. Implements kb.UI, agent.Hooks and reminders.Sender
+internal/agent/          rpc.go: one pi process (JSONL RPC). pool.go: per-topic workers, idle reaping, caller tokens
+internal/tools/          MCP server: tool definitions → kb / reminders / store, and writes mcp.json
+internal/kb/             templates (field types, validation, normalization), annual dates, summary rendering,
+                         Service (directory lifecycle, entries, pending confirmations, button handling)
+internal/reminders/      scheduler: template rule reminders (deduped via reminder_log) and ad-hoc reminders with repeats
+internal/store/          SQLite (modernc, no cgo). Migrations live in the ordered `migrations` slice in store.go
+internal/prompt/         system.md (embedded system prompt template) and message envelopes
+```
+
+`PLAN.md §6` lists `router/` and `scheduler/` packages. Those don't exist: routing lives in `telegram/`, and the scheduler lives in `reminders/`.
+
+## Working with it
+
+Requirements: Go (the version is in `go.mod`), and `pi` on `PATH` (or set `PI_BIN`) with a Claude login.
+
+```fish
+cp .env.example .env              # fill in TELEGRAM_BOT_TOKEN; leave CHAT_ID/USERS empty to discover IDs first
+env (grep -v '^#' .env | grep .) go run ./cmd/familybot
+
+go build ./...
+go vet ./...
+go test ./...
+```
+
+- Config is read only from env vars (see `.env.example`). Runtime data goes to `DATA_DIR` (default `./data`): `familybot.db`, `pi-agent/` (auth, mcp.json, sessions), and `workspace/`. Both `data/` and `.env` are gitignored.
+- The bot must be a group admin with *Manage Topics* and *Pin Messages*, and its privacy mode must be off.
+- Tests don't need Telegram or pi. They use `t.TempDir()` SQLite databases, fake `UI`/`Sender` implementations, and `httptest` for the MCP server. Keep new tests that way.
+
+## Conventions
+
+- **Schema changes:** add a new string to the end of `migrations` in `internal/store/store.go`. Never edit migrations that have already shipped.
+- **New agent tools:** register them in `internal/tools/server.go` and put the logic in `kb`/`reminders`/`store`, not in the tool handler. Then document them in `internal/prompt/system.md`, because the model only knows what the prompt tells it.
+- **Destructive or structural actions** must go through a `pending` confirmation (`kb.Service.propose`). Never let a tool call apply them directly.
+- **Time:** use the configured `Location` (default `Europe/Amsterdam`) everywhere. Don't use `time.Local`. Date math has to work across DST and Feb 29, and there are tests for both.
+- **Telegram output** is HTML. Escape user data. Long messages are split by `telegram`'s splitter (4096-char limit).
+
+## Status (vs. PLAN.md §8 phases)
+
+Done: phases 1–5. That covers the skeleton, the agent loop, the knowledge base with confirmations, `ask_user`, and reminders.
+
+Not done yet:
+- Phase 6, media: there's no photo or document handling in `telegram/`. `agent.Image` exists but nothing uses it.
+- Expiry of pending actions: `pending` has no `expires_at`.
+- Phase 7, hardening: there's no `Dockerfile` or `docker-compose.yml`, no nightly backups, and no router test with a fake pi.
+
+## Keeping this file up to date
+
+Update this file in the same change whenever you:
+- add, rename, or remove a package, or change who owns a responsibility (the Layout and Architecture sections)
+- add an env var, a command, or a tool, or change how to build, run, or test (Working with it)
+- finish or start a phase, or change the design away from `PLAN.md` (Status, and note the change here or in `PLAN.md`)
+- add a convention that future changes must follow (Conventions)
+
+Keep it short. Detail belongs in `PLAN.md` or in the code.
