@@ -122,6 +122,7 @@ func TestDirectoryLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	summary := ui.msgs[d.SummaryMsgID]
+	sentBefore := len(ui.msgs)
 
 	e, created, err := s.Upsert(ctx, general, "birthdays", 0, map[string]any{"name": "Bob", "birthday": "1990-03-14"})
 	if err != nil || !created {
@@ -130,14 +131,8 @@ func TestDirectoryLifecycle(t *testing.T) {
 	if !strings.Contains(summary.text, "Bob") || !strings.Contains(summary.text, "1 entry") {
 		t.Fatalf("summary not refreshed: %q", summary.text)
 	}
-	logged := false
-	for _, m := range ui.msgs {
-		if m.threadID == d.ThreadID && strings.HasPrefix(m.text, "✏️ Leonid added") {
-			logged = true
-		}
-	}
-	if !logged {
-		t.Fatal("change from General should be logged in the directory topic")
+	if len(ui.msgs) != sentBefore {
+		t.Fatal("upsert should only edit the pinned summary, not post new messages")
 	}
 
 	if _, _, err := s.Upsert(ctx, general, "birthdays", e.ID, map[string]any{"nickname": "B"}); err == nil {

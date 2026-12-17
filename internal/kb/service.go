@@ -199,28 +199,8 @@ func (s *Service) Upsert(ctx context.Context, c Caller, slug string, id int64, d
 		return FoundEntry{}, false, err
 	}
 
-	verb := "updated"
-	if created {
-		verb = "added"
-	}
-	s.logChange(ctx, c, d, t, verb, normalized)
 	s.RefreshSummary(ctx, d.ID)
 	return FoundEntry{Directory: slug, ID: id, Data: normalized}, created, nil
-}
-
-// logChange posts a short note in the directory's topic when the change was made from another topic.
-func (s *Service) logChange(ctx context.Context, c Caller, d store.Directory, t Template, verb string, data map[string]any) {
-	if c.ThreadID == d.ThreadID {
-		return
-	}
-	line, err := t.renderLine(data, s.now())
-	if err != nil {
-		line = t.defaultLine(data)
-	}
-	text := fmt.Sprintf("✏️ %s %s: %s", html.EscapeString(c.UserName), verb, line)
-	if _, err := s.ui.SendHTML(ctx, d.ThreadID, text, nil); err != nil {
-		s.log.Warn("log change", "err", err)
-	}
 }
 
 // RefreshSummary re-renders the pinned summary for a directory, re-posting it if it was lost.
