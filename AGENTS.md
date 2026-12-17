@@ -1,6 +1,6 @@
 # family-bot
 
-A Telegram assistant for a two-person family. It runs in one private supergroup that has Topics turned on. The bot keeps a structured knowledge base, called "directories", for things like birthdays. Each directory gets its own topic with a pinned summary. The bot also sends reminders and chats in natural language (it understands Russian and English and replies in English).
+A Telegram assistant for a two-person family. It runs in one private supergroup that has Topics turned on. The bot keeps a structured knowledge base, called "directories", for things like birthdays. Each directory gets its own topic with a pinned summary. The bot also sends reminders and chats in natural language (it understands Russian and English and always replies in Russian).
 
 How it works: a Go service runs `pi --mode rpc` worker processes (Claude) and gives them tools over MCP. It stores everything in SQLite. It is meant to run in Docker on a home Mac mini, using long polling.
 
@@ -46,16 +46,16 @@ internal/prompt/         system.md (embedded system prompt template) and message
 
 ## Working with it
 
-Requirements: Go (the version is in `go.mod`), and `pi` on `PATH` (or set `PI_BIN`) with a Claude login.
+Requirements: Go (the version is in `go.mod`), `just`, and `pi` on `PATH` (or set `PI_BIN`) with a Claude login. The step-by-step setup is in `README.md`.
 
 ```fish
-cp .env.example .env              # fill in TELEGRAM_BOT_TOKEN; leave CHAT_ID/USERS empty to discover IDs first
-env (grep -v '^#' .env | grep .) go run ./cmd/familybot
-
-go build ./...
-go vet ./...
-go test ./...
+cp .env.example .env   # fill in TELEGRAM_BOT_TOKEN; leave CHAT_ID/USERS empty to discover IDs first
+just login             # log pi in to the bot's agent dir (data/pi-agent)
+just dev               # go run; `just debug` for debug logs, `just run` for the built binary
+just check             # go vet + go test
 ```
+
+The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes rather than plain `go run`, which doesn't read `.env`.
 
 - Config is read only from env vars (see `.env.example`). Runtime data goes to `DATA_DIR` (default `./data`): `familybot.db`, `pi-agent/` (auth, mcp.json, sessions), and `workspace/`. Both `data/` and `.env` are gitignored.
 - The bot must be a group admin with *Manage Topics* and *Pin Messages*, and its privacy mode must be off.

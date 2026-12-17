@@ -5,6 +5,7 @@ A Telegram family assistant that runs in a private group with Topics. It keeps l
 ## Prerequisites
 
 - Go (the version in `go.mod`): `brew install go`
+- [just](https://github.com/casey/just): `brew install just`. Run `just` to list the recipes. They load `.env` automatically.
 - `pi` on `PATH`
 - A Claude account for pi to log in with
 
@@ -26,7 +27,7 @@ Set `TELEGRAM_BOT_TOKEN` in `.env`. Leave `CHAT_ID` and `USERS` empty for now.
 ## 3. Find the chat and user IDs
 
 ```fish
-env (grep -v '^#' .env | grep .) go run ./cmd/familybot
+just dev
 ```
 
 With `CHAT_ID` or `USERS` empty, the bot runs in **discovery mode**. Each person sends a message in the group, and the bot logs `chat_id` and `user_id` for every message. Stop it with Ctrl+C and fill in `.env`:
@@ -41,7 +42,7 @@ USERS=111111111:Alice,222222222:Bob
 The bot runs pi with its own config dir, `./data/pi-agent`, so pi has to be logged in there. Your normal `~/.pi` login isn't used.
 
 ```fish
-pi --agent-dir ./data/pi-agent
+just login
 ```
 
 In pi, run `/login`, pick Anthropic, finish the login, and then quit.
@@ -49,14 +50,9 @@ In pi, run `/login`, pick Anthropic, finish the login, and then quit.
 ## 5. Run
 
 ```fish
-env (grep -v '^#' .env | grep .) go run ./cmd/familybot
-```
-
-To run a built binary instead:
-
-```fish
-go build -o familybot ./cmd/familybot
-env (grep -v '^#' .env | grep .) ./familybot
+just dev      # run from source
+just debug    # the same, with debug logs
+just run      # build ./familybot and run it
 ```
 
 Try it: in the General topic, type `/newdir birthdays`, or just say "let's track birthdays".
@@ -80,8 +76,8 @@ These go in `.env`. Defaults are in `.env.example`.
 ## Development
 
 ```fish
-go test ./...
-go vet ./...
+just test
+just check    # vet + test
 ```
 
 The tests need no Telegram connection and no pi.
