@@ -1,6 +1,6 @@
 # family-bot
 
-A Telegram family assistant that runs in a private group with Topics. It keeps lists such as birthdays and sends reminders. It's built on Claude through [pi](https://pi.dev). See `PLAN.md` for the design and `AGENTS.md` for the code layout.
+A Telegram family assistant that runs in a private group with Topics. It keeps lists such as birthdays and sends reminders. It's built on Claude through [pi](https://pi.dev). See `AGENTS.md` for the design and code layout.
 
 ## Prerequisites
 
@@ -110,4 +110,4 @@ just check    # vet + test
 
 The tests need no Telegram connection and no pi.
 
-Docker support is planned but not added yet (see `PLAN.md §7`).
+Docker support is planned but not added yet (see Status in `AGENTS.md`).

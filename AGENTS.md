@@ -4,7 +4,7 @@ A Telegram assistant for a two-person family. It runs in one private supergroup 
 
 How it works: a Go service runs `pi --mode rpc` worker processes (Claude) and gives them tools over MCP. It stores everything in SQLite. It is meant to run in Docker on a home Mac mini, using long polling.
 
-`PLAN.md` has the full design: UX decisions, architecture, data model, behaviors, and phases. Read it before you change behavior. Where the code and `PLAN.md` disagree, the code is the truth.
+The code is the source of truth for behavior. This file covers the architecture, conventions, and what's left to build.
 
 ## Architecture
 
@@ -46,7 +46,7 @@ internal/transcribe/     HTTP client for a local whisper.cpp server (`whisper-se
 internal/prompt/         system.md (embedded system prompt template) and message envelopes
 ```
 
-`PLAN.md §6` lists `router/` and `scheduler/` packages. Those don't exist: routing lives in `telegram/`, and the scheduler lives in `reminders/`.
+Routing (topics, pause, envelopes, buffering) lives in `telegram/`. The scheduler lives in `reminders/`.
 
 ## Working with it
 
@@ -76,21 +76,22 @@ The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes r
 - **Time:** use the configured `Location` (default `Europe/Amsterdam`) everywhere. Don't use `time.Local`. Date math has to work across DST and Feb 29, and there are tests for both.
 - **Telegram output** is HTML. Escape user data. Long messages are split by `telegram`'s splitter (4096-char limit).
 
-## Status (vs. PLAN.md §8 phases)
+## Status
 
-Done: phases 1–5. That covers the skeleton, the agent loop, the knowledge base with confirmations, `ask_user`, and reminders.
+Done: the skeleton, the agent loop, the knowledge base with confirmations, `ask_user`, reminders, voice transcription, and nightly DB backups.
 
 Not done yet:
-- Phase 6, media: voice/audio is done (transcribed via whisper.cpp). There's still no photo or document handling in `telegram/`. `agent.Image` exists but nothing uses it.
+- Media: no photo or document handling in `telegram/`. The idea is to pass photos to pi as images (`agent.Image` exists but nothing uses it) and to inline text documents with a size cap.
 - Expiry of pending actions: `pending` has no `expires_at`.
-- Phase 7, hardening: there's no `Dockerfile` or `docker-compose.yml`, and no router test with a fake pi.
+- Docker: no `Dockerfile` or `docker-compose.yml`. The plan was a multi-stage build (static Go binary, then `node:22-slim` with a pinned `@earendil-works/pi-coding-agent`), running as non-root with a read-only root filesystem, `/data` as the only writable volume, and `restart: unless-stopped`. `BACKUP_DIR` must be mounted from the host, or backups stay inside the container.
+- Tests: no router test with a fake pi.
 
 ## Keeping this file up to date
 
 Update this file in the same change whenever you:
 - add, rename, or remove a package, or change who owns a responsibility (the Layout and Architecture sections)
 - add an env var, a command, or a tool, or change how to build, run, or test (Working with it)
-- finish or start a phase, or change the design away from `PLAN.md` (Status, and note the change here or in `PLAN.md`)
+- finish or start a piece of work listed in Status
 - add a convention that future changes must follow (Conventions)
 
-Keep it short. Detail belongs in `PLAN.md` or in the code.
+Keep it short. Detail belongs in the code.
