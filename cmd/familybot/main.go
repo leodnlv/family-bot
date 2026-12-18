@@ -17,6 +17,7 @@ import (
 	"github.com/go-telegram/bot/models"
 
 	"github.com/leodnlv/family-bot/internal/agent"
+	"github.com/leodnlv/family-bot/internal/backup"
 	"github.com/leodnlv/family-bot/internal/config"
 	"github.com/leodnlv/family-bot/internal/kb"
 	"github.com/leodnlv/family-bot/internal/prompt"
@@ -50,6 +51,10 @@ func run(log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	if len(os.Args) > 1 && os.Args[1] == "backup" {
+		return backupOnce(ctx, cfg, log)
+	}
 
 	if !cfg.Configured() {
 		log.Warn("CHAT_ID or USERS not set: running in discovery mode, every update is only logged")
@@ -161,9 +166,28 @@ func run(log *slog.Logger) error {
 	log.Info("started", "bot", me.Username, "model", cfg.PiModel)
 
 	go rem.Run(ctx)
+	go backup.New(st, cfg.BackupDir, cfg.BackupKeep, cfg.Location, log).Run(ctx)
 
 	api.Start(ctx)
 	log.Info("shutting down")
+	return nil
+}
+
+func backupOnce(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	dbPath := filepath.Join(cfg.DataDir, "familybot.db")
+	if _, err := os.Stat(dbPath); err != nil {
+		return fmt.Errorf("nothing to back up: %w", err)
+	}
+	st, err := store.Open(dbPath)
+	if err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	defer st.Close()
+	path, err := backup.New(st, cfg.BackupDir, cfg.BackupKeep, cfg.Location, log).Now(ctx, time.Now())
+	if err != nil {
+		return fmt.Errorf("backup: %w", err)
+	}
+	log.Info("backup written", "path", path)
 	return nil
 }
 

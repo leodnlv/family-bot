@@ -70,6 +70,16 @@ just whisper-model   # download (or re-download) the model without starting the 
 
 Then set `WHISPER_URL=http://127.0.0.1:8080` in `.env`. Without it, the bot answers voice messages with a "not enabled" note.
 
+### Backups
+
+While the bot runs, it writes a snapshot of `familybot.db` to `BACKUP_DIR` once a night (after 03:00). If the machine was asleep or off, it catches up as soon as the bot is running again. It keeps the newest `BACKUP_KEEP` files, named `familybot-YYYY-MM-DD-HHMMSS.db`. Put `BACKUP_DIR` on iCloud Drive or another disk so the backups survive losing this machine:
+
+```fish
+just backup   # take one now, e.g. before a risky change; safe while the bot is running
+```
+
+To restore, stop the bot, delete `data/familybot.db-wal` and `data/familybot.db-shm`, and copy a backup over `data/familybot.db`. Only the database is backed up: `.env` and the pi login (`just login`) need to be set up again.
+
 Commands: `/newdir`, `/dirs`, `/reminders`, `/pause`, `/resume`, `/pause_all`, `/resume_all`, `/reset`.
 
 ## Optional settings
@@ -88,6 +98,8 @@ These go in `.env`. Defaults are in `.env.example`.
 | `WHISPER_URL` | | whisper-server base URL. Empty means voice is off |
 | `WHISPER_MODEL` | `./data/whisper/ggml-large-v3-turbo-q5_0.bin` | Model for `just whisper` / `just whisper-model` |
 | `WHISPER_PORT` | `8080` | Port for `just whisper` |
+| `BACKUP_DIR` | `./data/backups` | Where nightly and `just backup` DB snapshots go |
+| `BACKUP_KEEP` | `14` | How many snapshots to keep; older ones are deleted |
 
 ## Development
 

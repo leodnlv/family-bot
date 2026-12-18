@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +21,8 @@ type Config struct {
 	PiThinking    string
 	ToolsAddr     string
 	WhisperURL    string
+	BackupDir     string
+	BackupKeep    int
 }
 
 func Load() (Config, error) {
@@ -56,6 +59,13 @@ func Load() (Config, error) {
 		return cfg, fmt.Errorf("TIMEZONE: %w", err)
 	}
 	cfg.Location = loc
+
+	cfg.BackupDir = env("BACKUP_DIR", filepath.Join(cfg.DataDir, "backups"))
+	keep, err := strconv.Atoi(env("BACKUP_KEEP", "14"))
+	if err != nil || keep < 1 {
+		return cfg, fmt.Errorf("BACKUP_KEEP: must be a positive number")
+	}
+	cfg.BackupKeep = keep
 
 	return cfg, nil
 }

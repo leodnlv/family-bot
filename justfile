@@ -39,6 +39,10 @@ whisper:
     @test -f "{{whisper_model}}" || {{just_executable()}} whisper-model
     whisper-server --model {{whisper_model}} --host 127.0.0.1 --port {{whisper_port}} --language auto --convert --no-timestamps
 
+# Back up the database to BACKUP_DIR now (safe while the bot is running)
+backup:
+    go run ./cmd/familybot backup
+
 test:
     go test ./...
 
