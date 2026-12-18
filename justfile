@@ -34,8 +34,9 @@ whisper-model:
     curl -fL --progress-bar -o {{whisper_model}}.part https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$(basename {{whisper_model}})
     mv {{whisper_model}}.part {{whisper_model}}
 
-# Run the local transcription server (whisper-cpp + ffmpeg) for voice messages
+# Run the local transcription server (whisper-cpp + ffmpeg); downloads the model first if missing
 whisper:
+    @test -f "{{whisper_model}}" || {{just_executable()}} whisper-model
     whisper-server --model {{whisper_model}} --host 127.0.0.1 --port {{whisper_port}} --language auto --convert --no-timestamps
 
 test:

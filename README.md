@@ -63,8 +63,9 @@ Try it: in the General topic, type `/newdir birthdays`, or just say "let's track
 Voice messages, video notes, and audio files are transcribed by a local [whisper.cpp](https://github.com/ggml-org/whisper.cpp) server, which uses ffmpeg to convert Telegram's audio. Run it in a second terminal next to the bot:
 
 ```fish
-just whisper-model   # once: downloads large-v3-turbo q5_0 (~550 MB) to data/whisper/
 just whisper         # whisper-server on 127.0.0.1:8080, language auto-detect
+                     # first run downloads large-v3-turbo q5_0 (~550 MB) to data/whisper/
+just whisper-model   # download (or re-download) the model without starting the server
 ```
 
 Then set `WHISPER_URL=http://127.0.0.1:8080` in `.env`. Without it, the bot answers voice messages with a "not enabled" note.

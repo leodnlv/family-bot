@@ -55,8 +55,8 @@ cp .env.example .env   # fill in TELEGRAM_BOT_TOKEN; leave CHAT_ID/USERS empty t
 just login             # log pi in to the bot's agent dir (data/pi-agent)
 just dev               # go run; `just debug` for debug logs, `just run` for the built binary
 just check             # go vet + go test
-just whisper-model     # once: download the whisper model (needs `brew install whisper-cpp ffmpeg`)
-just whisper           # run the transcription server for voice messages (set WHISPER_URL)
+just whisper           # run the transcription server for voice messages (set WHISPER_URL); fetches the model if missing
+just whisper-model     # download the whisper model only (needs `brew install whisper-cpp ffmpeg`)
 ```
 
 The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes rather than plain `go run`, which doesn't read `.env`.
