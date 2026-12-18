@@ -1,6 +1,8 @@
 set dotenv-load
 
 data_dir := env("DATA_DIR", "./data")
+whisper_model := env("WHISPER_MODEL", data_dir / "whisper/ggml-large-v3-turbo-q5_0.bin")
+whisper_port := env("WHISPER_PORT", "8080")
 
 [private]
 default:
@@ -25,6 +27,16 @@ run: build
 # Log pi in to the bot's own agent dir
 login:
     pi --agent-dir {{data_dir}}/pi-agent
+
+# Download the whisper model (WHISPER_MODEL, default large-v3-turbo q5_0, ~550 MB)
+whisper-model:
+    mkdir -p "$(dirname {{whisper_model}})"
+    curl -fL --progress-bar -o {{whisper_model}}.part https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$(basename {{whisper_model}})
+    mv {{whisper_model}}.part {{whisper_model}}
+
+# Run the local transcription server (whisper-cpp + ffmpeg) for voice messages
+whisper:
+    whisper-server --model {{whisper_model}} --host 127.0.0.1 --port {{whisper_port}} --language auto --convert --no-timestamps
 
 test:
     go test ./...

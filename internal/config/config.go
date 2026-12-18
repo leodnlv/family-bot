@@ -19,6 +19,7 @@ type Config struct {
 	PiModel       string
 	PiThinking    string
 	ToolsAddr     string
+	WhisperURL    string
 }
 
 func Load() (Config, error) {
@@ -30,6 +31,7 @@ func Load() (Config, error) {
 		PiModel:       env("PI_MODEL", "anthropic/claude-sonnet-5-5"),
 		PiThinking:    env("PI_THINKING", "low"),
 		ToolsAddr:     env("TOOLS_ADDR", "127.0.0.1:8765"),
+		WhisperURL:    os.Getenv("WHISPER_URL"),
 	}
 	if cfg.TelegramToken == "" {
 		return cfg, errors.New("TELEGRAM_BOT_TOKEN is required")

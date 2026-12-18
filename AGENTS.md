@@ -23,6 +23,7 @@ Telegram ──long poll──▶ telegram.Bot ──▶ agent.Pool ──stdio 
 - **Tool bridge.** At startup, Go writes `<data>/pi-agent/mcp.json`. Each pi process gets its own `FAMILYBOT_TOKEN`, which tells Go which topic and which user a tool call belongs to.
 - **Go code enforces safety, not the LLM.** Deletes, new directories, and template changes only create a `pending` row with confirmation buttons. Go does the actual change when someone presses the button.
 - **No LLM in deterministic output.** Pinned summaries and reminder texts are rendered from Go templates.
+- **Voice.** `telegram` downloads voice messages, video notes and audio files, sends them to `transcribe` (whisper-server at `WHISPER_URL`), and passes the transcript to the agent with a `voice, transcribed` header flag. This runs on the update handler, so other updates wait while a clip is transcribed. Transcripts are cached in memory (last 200) so replies to a voice message get its text in `reply_to`.
 - **Silence.** If the agent's final text is exactly `NO_REPLY`, nothing is posted.
 
 ## Layout
@@ -39,6 +40,7 @@ internal/kb/             templates (field types, validation, normalization), ann
                          Service (directory lifecycle, entries, pending confirmations, button handling)
 internal/reminders/      scheduler: template rule reminders (deduped via reminder_log) and ad-hoc reminders with repeats
 internal/store/          SQLite (modernc, no cgo). Migrations live in the ordered `migrations` slice in store.go
+internal/transcribe/     HTTP client for a local whisper.cpp server (`whisper-server --convert`, ffmpeg does the decoding)
 internal/prompt/         system.md (embedded system prompt template) and message envelopes
 ```
 
@@ -53,6 +55,8 @@ cp .env.example .env   # fill in TELEGRAM_BOT_TOKEN; leave CHAT_ID/USERS empty t
 just login             # log pi in to the bot's agent dir (data/pi-agent)
 just dev               # go run; `just debug` for debug logs, `just run` for the built binary
 just check             # go vet + go test
+just whisper-model     # once: download the whisper model (needs `brew install whisper-cpp ffmpeg`)
+just whisper           # run the transcription server for voice messages (set WHISPER_URL)
 ```
 
 The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes rather than plain `go run`, which doesn't read `.env`.
@@ -74,7 +78,7 @@ The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes r
 Done: phases 1–5. That covers the skeleton, the agent loop, the knowledge base with confirmations, `ask_user`, and reminders.
 
 Not done yet:
-- Phase 6, media: there's no photo or document handling in `telegram/`. `agent.Image` exists but nothing uses it.
+- Phase 6, media: voice/audio is done (transcribed via whisper.cpp). There's still no photo or document handling in `telegram/`. `agent.Image` exists but nothing uses it.
 - Expiry of pending actions: `pending` has no `expires_at`.
 - Phase 7, hardening: there's no `Dockerfile` or `docker-compose.yml`, no nightly backups, and no router test with a fake pi.
 

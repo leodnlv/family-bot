@@ -28,6 +28,8 @@ type Envelope struct {
 	At      time.Time
 	ReplyTo string
 	Text    string
+	// Voice is the automatic transcript of a voice message; Text then holds its caption, if any.
+	Voice string
 }
 
 func (e Envelope) String() string {
@@ -36,8 +38,18 @@ func (e Envelope) String() string {
 	if e.ReplyTo != "" {
 		b.WriteString(" | reply_to: " + oneLine(e.ReplyTo, 200))
 	}
+	if e.Voice != "" {
+		b.WriteString(" | voice, transcribed")
+	}
 	b.WriteString("]\n")
-	b.WriteString(e.Text)
+	if e.Voice == "" {
+		b.WriteString(e.Text)
+		return b.String()
+	}
+	b.WriteString(e.Voice)
+	if e.Text != "" {
+		b.WriteString("\n(caption: " + e.Text + ")")
+	}
 	return b.String()
 }
 

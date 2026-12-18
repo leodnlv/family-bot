@@ -8,6 +8,7 @@ A Telegram family assistant that runs in a private group with Topics. It keeps l
 - [just](https://github.com/casey/just): `brew install just`. Run `just` to list the recipes. They load `.env` automatically.
 - `pi` on `PATH`
 - A Claude account for pi to log in with
+- For voice messages (optional): `brew install whisper-cpp ffmpeg`
 
 ## 1. Telegram setup
 
@@ -57,6 +58,17 @@ just run      # build ./familybot and run it
 
 Try it: in the General topic, type `/newdir birthdays`, or just say "let's track birthdays".
 
+### Voice messages (optional)
+
+Voice messages, video notes, and audio files are transcribed by a local [whisper.cpp](https://github.com/ggml-org/whisper.cpp) server, which uses ffmpeg to convert Telegram's audio. Run it in a second terminal next to the bot:
+
+```fish
+just whisper-model   # once: downloads large-v3-turbo q5_0 (~550 MB) to data/whisper/
+just whisper         # whisper-server on 127.0.0.1:8080, language auto-detect
+```
+
+Then set `WHISPER_URL=http://127.0.0.1:8080` in `.env`. Without it, the bot answers voice messages with a "not enabled" note.
+
 Commands: `/newdir`, `/dirs`, `/reminders`, `/pause`, `/resume`, `/pause_all`, `/resume_all`, `/reset`.
 
 ## Optional settings
@@ -72,6 +84,9 @@ These go in `.env`. Defaults are in `.env.example`.
 | `TIMEZONE` | `Europe/Amsterdam` | Used for reminders and dates |
 | `TOOLS_ADDR` | `127.0.0.1:8765` | Local MCP tool server |
 | `DEBUG` | | Set to anything for debug logs |
+| `WHISPER_URL` | | whisper-server base URL. Empty means voice is off |
+| `WHISPER_MODEL` | `./data/whisper/ggml-large-v3-turbo-q5_0.bin` | Model for `just whisper` / `just whisper-model` |
+| `WHISPER_PORT` | `8080` | Port for `just whisper` |
 
 ## Development
 

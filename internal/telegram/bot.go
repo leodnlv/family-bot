@@ -36,6 +36,8 @@ type Options struct {
 	Location *time.Location
 	Store    *store.Store
 	Log      *slog.Logger
+	// Transcriber turns voice messages into text; nil disables voice support.
+	Transcriber Transcriber
 }
 
 type Bot struct {
@@ -45,16 +47,19 @@ type Bot struct {
 	kb        *kb.Service
 	reminders *reminders.Scheduler
 
-	mu         sync.Mutex
-	topicNames map[int]string
-	buffered   map[int][]string
+	mu              sync.Mutex
+	topicNames      map[int]string
+	buffered        map[int][]string
+	transcripts     map[int]string
+	transcriptOrder []int
 }
 
 func New(opts Options) *Bot {
 	return &Bot{
-		opts:       opts,
-		topicNames: map[int]string{},
-		buffered:   map[int][]string{},
+		opts:        opts,
+		topicNames:  map[int]string{},
+		buffered:    map[int][]string{},
+		transcripts: map[int]string{},
 	}
 }
 
@@ -111,11 +116,12 @@ func (b *Bot) Handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 	if text == "" {
 		text = strings.TrimSpace(msg.Caption)
 	}
-	if text == "" {
+	audio, isAudio := audioOf(msg)
+	if text == "" && !isAudio {
 		return
 	}
 
-	if cmd, arg, ok := parseCommand(text); ok {
+	if cmd, arg, ok := parseCommand(text); ok && !isAudio {
 		if cmd != "newdir" {
 			b.handleCommand(ctx, threadID, name, cmd)
 			return
@@ -123,19 +129,38 @@ func (b *Bot) Handle(ctx context.Context, _ *bot.Bot, u *models.Update) {
 		text = "Please set up a new knowledge-base directory: " + arg + ". Propose a sensible template."
 	}
 
-	env := prompt.Envelope{
-		From:    name,
-		Topic:   b.topicName(ctx, threadID),
-		At:      time.Unix(int64(msg.Date), 0).In(b.opts.Location),
-		ReplyTo: replyText(msg),
-		Text:    text,
-	}.String()
-
 	paused, err := b.paused(ctx, threadID)
 	if err != nil {
 		b.opts.Log.Error("pause state", "err", err)
 		return
 	}
+
+	var transcript string
+	if isAudio {
+		transcript, err = b.transcribe(ctx, threadID, audio)
+		if err != nil {
+			b.opts.Log.Error("transcribe", "thread_id", threadID, "err", err)
+			if !paused {
+				b.send(ctx, threadID, "⚠️ I couldn't transcribe that voice message: "+err.Error())
+			}
+			return
+		}
+		if transcript == "" {
+			b.opts.Log.Info("voice message without speech", "thread_id", threadID)
+			return
+		}
+		b.rememberTranscript(msg.ID, transcript)
+	}
+
+	env := prompt.Envelope{
+		From:    name,
+		Topic:   b.topicName(ctx, threadID),
+		At:      time.Unix(int64(msg.Date), 0).In(b.opts.Location),
+		ReplyTo: b.replyText(msg),
+		Text:    text,
+		Voice:   transcript,
+	}.String()
+
 	if paused {
 		b.buffer(threadID, env)
 		return
@@ -194,13 +219,16 @@ func (b *Bot) topicName(ctx context.Context, threadID int) string {
 
 // replyText returns the text of the message being replied to, ignoring the implicit
 // reply to a topic's creation message that Telegram attaches to every topic message.
-func replyText(msg *models.Message) string {
+func (b *Bot) replyText(msg *models.Message) string {
 	r := msg.ReplyToMessage
 	if r == nil || r.ForumTopicCreated != nil {
 		return ""
 	}
 	if r.Text != "" {
 		return r.Text
+	}
+	if t, ok := b.transcript(r.ID); ok {
+		return "(voice) " + t
 	}
 	return r.Caption
 }

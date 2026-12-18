@@ -24,6 +24,7 @@ import (
 	"github.com/leodnlv/family-bot/internal/store"
 	"github.com/leodnlv/family-bot/internal/telegram"
 	"github.com/leodnlv/family-bot/internal/tools"
+	"github.com/leodnlv/family-bot/internal/transcribe"
 )
 
 func main() {
@@ -69,13 +70,20 @@ func run(log *slog.Logger) error {
 		return fmt.Errorf("people: %w", err)
 	}
 
-	tg := telegram.New(telegram.Options{
+	tgOpts := telegram.Options{
 		ChatID:   cfg.ChatID,
 		Users:    cfg.Users,
 		Location: cfg.Location,
 		Store:    st,
 		Log:      log,
-	})
+	}
+	if cfg.WhisperURL != "" {
+		tgOpts.Transcriber = transcribe.New(cfg.WhisperURL)
+		log.Info("voice messages enabled", "whisper", cfg.WhisperURL)
+	} else {
+		log.Warn("WHISPER_URL not set: voice messages are disabled")
+	}
+	tg := telegram.New(tgOpts)
 
 	pool := agent.NewPool(agent.PoolOptions{
 		PiBin:       cfg.PiBin,
