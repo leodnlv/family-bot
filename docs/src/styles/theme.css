@@ -1,0 +1,174 @@
+/*
+ * family-bot colors on top of Lucode: Telegram blue as the brand, a warm birthday-candle orange as the
+ * accent. Light values are darker shades of the same hues, readable on white.
+ * Lucode's CSS lives in @layer lucode, so these unlayered rules override it.
+ */
+
+:root[data-theme='dark'] {
+    --fb-brand: #2aabee;
+    --fb-accent: #ff8a3d;
+    --fb-on-brand: #0b1620;
+    --fb-info: #5cc1f5;
+    --fb-ok: #4ade80;
+    --fb-warn: #facc15;
+    --fb-fail: #f87171;
+    --fb-orange: #ff8a3d;
+    --fb-blue: #38bdf8;
+    --fb-link: var(--fb-info);
+
+    --foreground: #f5f7fa;
+    --gray-1: #f5f7fa;
+    --gray-2: #d0d7e0;
+    --gray-3: #8b98a8;
+    --gray-4: #6b7888;
+    --gray-5: #4a5666;
+    --gray-6: #2f3b4a;
+    --gray-7: #1f2a37;
+    --gray-8: #33404f;
+    --background: #17212b;
+
+    --fb-low-base: var(--background);
+    --fb-high-base: #ffffff;
+    --fb-low-mix: 22%;
+    --fb-high-mix: 55%;
+}
+
+:root[data-theme='light'] {
+    --fb-brand: #1a8ad4;
+    --fb-accent: #d9580f;
+    --fb-on-brand: #ffffff;
+    --fb-info: #0f6fb0;
+    --fb-ok: #15803d;
+    --fb-warn: #a16207;
+    --fb-fail: #c62828;
+    --fb-orange: #c2560f;
+    --fb-blue: #0369a1;
+    --fb-link: var(--fb-brand);
+
+    --foreground: #16202a;
+    --gray-1: #16202a;
+    --gray-2: #243140;
+    --gray-3: #4a5666;
+    --gray-4: #6b7888;
+    --gray-5: #a9b4c2;
+    --gray-6: #dfe5ec;
+    --gray-7: #f3f6f9;
+    --gray-8: #e9eef3;
+    --background: #ffffff;
+
+    --fb-low-base: var(--background);
+    --fb-high-base: #000000;
+    --fb-low-mix: 10%;
+    --fb-high-mix: 70%;
+}
+
+:root[data-theme] {
+    --orange: var(--fb-orange);
+    --green: var(--fb-ok);
+    --blue: var(--fb-blue);
+    --purple: var(--fb-info);
+    --red: var(--fb-fail);
+    --orange-low: color-mix(in oklab, var(--orange) var(--fb-low-mix), var(--fb-low-base));
+    --green-low: color-mix(in oklab, var(--green) var(--fb-low-mix), var(--fb-low-base));
+    --blue-low: color-mix(in oklab, var(--blue) var(--fb-low-mix), var(--fb-low-base));
+    --purple-low: color-mix(in oklab, var(--purple) var(--fb-low-mix), var(--fb-low-base));
+    --red-low: color-mix(in oklab, var(--red) var(--fb-low-mix), var(--fb-low-base));
+    --orange-high: color-mix(in oklab, var(--orange) var(--fb-high-mix), var(--fb-high-base));
+    --green-high: color-mix(in oklab, var(--green) var(--fb-high-mix), var(--fb-high-base));
+    --blue-high: color-mix(in oklab, var(--blue) var(--fb-high-mix), var(--fb-high-base));
+    --purple-high: color-mix(in oklab, var(--purple) var(--fb-high-mix), var(--fb-high-base));
+    --red-high: color-mix(in oklab, var(--red) var(--fb-high-mix), var(--fb-high-base));
+
+    --primary: var(--fb-brand);
+    --primary-foreground: var(--fb-on-brand);
+    --secondary: var(--gray-7);
+    --muted: var(--gray-6);
+    --muted-foreground: var(--gray-4);
+    --accent: color-mix(in oklab, var(--fb-brand) 22%, var(--background));
+    --accent-foreground: var(--foreground);
+    --border: var(--gray-6);
+    --ring: var(--fb-brand);
+    --code-background: var(--gray-7);
+    --popover-background: var(--gray-7);
+
+    --sl-color-text-accent: var(--fb-link);
+    --sl-color-accent-low: color-mix(in oklab, var(--fb-brand) 22%, var(--background));
+    --sl-color-accent: var(--fb-brand);
+    --sl-color-accent-high: var(--fb-link);
+}
+
+:root[data-theme='dark'] {
+    --muted-foreground: var(--gray-3);
+}
+
+.sl-markdown-content a:not([class]) {
+    color: var(--fb-link);
+    text-decoration-color: color-mix(in oklab, var(--fb-link) 45%, transparent);
+}
+
+.sl-markdown-content a:not([class]):hover {
+    text-decoration-color: var(--fb-accent);
+}
+
+.sl-markdown-content .starlight-aside {
+    --fb-aside: var(--muted-foreground);
+    --aside-background: color-mix(in oklab, var(--fb-aside) 10%, var(--code-background));
+    --aside-border: color-mix(in oklab, var(--fb-aside) 45%, var(--border));
+    --aside-title: var(--fb-aside);
+    --aside-content: color-mix(in oklab, var(--fb-aside) 25%, var(--foreground));
+}
+
+.sl-markdown-content .starlight-aside--note {
+    --fb-aside: var(--fb-info);
+}
+
+.sl-markdown-content .starlight-aside--tip {
+    --fb-aside: var(--fb-ok);
+}
+
+.sl-markdown-content .starlight-aside--caution {
+    --fb-aside: var(--fb-warn);
+}
+
+.sl-markdown-content .starlight-aside--danger {
+    --fb-aside: var(--fb-fail);
+}
+
+.sl-markdown-content .sl-badge:is(.note, .tip, .success, .caution, .danger) {
+    --badge-background: color-mix(in oklab, var(--fb-badge) 16%, var(--background));
+    --badge-foreground: var(--fb-badge);
+}
+
+.sl-markdown-content .sl-badge.note {
+    --fb-badge: var(--fb-info);
+}
+
+.sl-markdown-content .sl-badge:is(.tip, .success) {
+    --fb-badge: var(--fb-ok);
+}
+
+.sl-markdown-content .sl-badge.caution {
+    --fb-badge: var(--fb-warn);
+}
+
+.sl-markdown-content .sl-badge.danger {
+    --fb-badge: var(--fb-fail);
+}
+
+header .site-title .title-text {
+    display: inline-block;
+    padding: 0.1rem 1ch;
+    font-family: var(--__sl-font-mono);
+    font-weight: 700;
+    white-space: pre;
+    color: var(--fb-on-brand);
+    background: linear-gradient(90deg in oklab, var(--fb-brand), var(--fb-accent));
+}
+
+header .site-title .title-text::after {
+    content: ' ✦' / '';
+}
+
+[data-has-hero] .sl-markdown-content > :not(p:has(> img)) {
+    margin-inline: 2.4%;
+}

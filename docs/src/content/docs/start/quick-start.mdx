@@ -1,0 +1,48 @@
+---
+title: Quick start
+description: Create a birthdays directory, add an entry, and get your first reminder.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This assumes the bot is [installed and running](/start/installation/).
+
+<Steps>
+
+1. In the group's **General** topic, type:
+
+   ```
+   /newdir birthdays
+   ```
+
+   Or just say "let's track birthdays". The agent designs a small template (for example, a required `name` and a `birthday` date, with reminders 3 days before and on the day) and posts a preview with **✅ Create** and **✖️ Cancel** buttons.
+
+2. Press **✅ Create**. The bot creates a new topic, such as **🎂 Birthdays**, and pins an empty summary in it.
+
+3. In the new topic, tell the bot about someone:
+
+   ```
+   Bob — March 14, 1990
+   ```
+
+   The bot confirms in one line, and the pinned summary updates. Its exact look depends on the template's [summary line](/reference/templates/#summary); it might read:
+
+   ```
+   Birthdays · 1 entry
+
+   • Bob — Mar 14 (turns 36)
+   ```
+
+4. Ask a question from any topic, for example "whose birthday is next?". The agent looks it up with `kb_search` and doesn't answer from memory.
+
+5. Ask for a one-off reminder:
+
+   ```
+   remind me on Friday to call mom
+   ```
+
+   The bot confirms the day and time (09:00 when you don't give one) and posts the reminder in the same topic when it's due.
+
+</Steps>
+
+Run `/reminders` to see what's coming up in the next 30 days, and `/dirs` to list your directories.

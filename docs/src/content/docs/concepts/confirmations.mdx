@@ -1,0 +1,32 @@
+---
+title: Confirmations
+description: Why destructive and structural changes wait for a button press, and how that works.
+---
+
+Some actions are too important to trust to a model call alone. For these, a tool call only creates a **pending** action and posts buttons. Go applies the change when a family member presses the confirm button.
+
+| Action | Tool | Buttons |
+| --- | --- | --- |
+| Create a directory | `kb_propose_directory` | ✅ Create / ✖️ Cancel |
+| Change a directory's template | `kb_propose_template_change` | ✅ Apply / ✖️ Cancel |
+| Delete an entry | `kb_delete_entry` | 🗑 Delete / ✖️ Keep |
+| Delete a directory, its entries, and its topic | `kb_delete_directory` | 🗑 Delete directory / ✖️ Keep |
+
+`ask_user` uses the same mechanism for multiple-choice questions (2 to 8 options, up to 40 characters each), without changing any data.
+
+## How a press is handled
+
+1. Anyone in `USERS` can press a button, not only the person who asked.
+2. The pending action is resolved once. A second press shows "Already handled".
+3. Go applies the change. The message is edited to show the outcome and who pressed, for example `✅ Created 🎂 Birthdays — by Alice`, and the buttons are removed.
+4. The agent gets an `[event]` message in that topic with the outcome, so it can follow up.
+
+If applying fails, the message shows `⚠️ Failed: …` and the agent is told.
+
+Deleting a directory also deletes its Telegram topic. In the database, deleted entries and directories are only marked deleted, so they can still be recovered from `familybot.db` or a [backup](/guides/backups/) by hand, though not from the chat.
+
+## What the agent is told
+
+The prompt tells the agent never to say something is deleted or created before the confirmation event arrives. After posting a proposal, the tool result tells it not to repeat the preview. That's a prompt rule, but the safety itself is in code: no tool can apply these changes directly.
+
+Pending actions don't expire yet. An old button still works until it's pressed. See [Limitations](/reference/limitations/).

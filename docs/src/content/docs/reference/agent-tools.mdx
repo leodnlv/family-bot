@@ -1,0 +1,37 @@
+---
+title: Agent tools
+description: The MCP tools the agent can call, and what each one does.
+---
+
+These are the only tools the agent has. pi sees them prefixed as `mcp__familybot__<name>`. The server runs on `TOOLS_ADDR` and is described in [Sandboxing](/concepts/sandboxing/#the-tool-bridge).
+
+## Knowledge base
+
+| Tool | What it does |
+| --- | --- |
+| `kb_list_directories` | Lists directories with their templates and entry counts |
+| `kb_search` | Finds entries containing every word of `query`, case-insensitively, in any field. Omit `directory` to search all of them, and omit `query` to list everything. `limit` defaults to 50, max 200 |
+| `kb_upsert_entry` | Adds an entry (no `id`) or updates one (with `id`; only the given fields change, and `null` removes a field). The pinned summary updates automatically |
+| `kb_delete_entry` | Posts a delete confirmation. Nothing is deleted until someone presses **Delete** |
+| `kb_propose_directory` | Posts a preview of a new directory (`slug`, `title`, `emoji`, `template`) with **Create** / **Cancel** |
+| `kb_propose_template_change` | Posts a full replacement template with **Apply** / **Cancel**. Entry data is kept |
+| `kb_delete_directory` | Posts a confirmation to delete a directory, its entries, and its topic |
+
+## Conversation
+
+| Tool | What it does |
+| --- | --- |
+| `ask_user` | Posts a multiple-choice question with 2 to 8 buttons of up to 40 characters. The answer arrives later as an `[event]` message |
+| `set_preference` | Saves a `key`/`value` preference for the person who sent the current message. An empty value removes it |
+
+## Reminders
+
+| Tool | What it does |
+| --- | --- |
+| `reminder_create` | Schedules a reminder in the current topic. `at` is local `YYYY-MM-DD HH:MM`, and `repeat` is `daily`, `weekly`, `monthly`, `yearly`, or omitted |
+| `reminder_list` | Lists scheduled reminders (with ids) and directory-rule reminders. `days` defaults to 30, max 400 |
+| `reminder_cancel` | Cancels a scheduled reminder by id. Directory-rule reminders change only through the template |
+
+## Adding a tool
+
+Register it in `internal/tools/server.go` and put the logic in `kb`, `reminders`, or `store`, not in the handler. Then document it in `internal/prompt/system.md`, because the model only knows what the prompt tells it. Don't document tools in a persona file. Anything destructive or structural must go through `kb.Service.propose`, so it waits for a [confirmation](/concepts/confirmations/).

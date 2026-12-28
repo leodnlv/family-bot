@@ -1,0 +1,85 @@
+---
+title: Installation
+description: Prerequisites, Telegram setup, configuration, and the first run.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+## Prerequisites
+
+| Tool | Required | Purpose |
+| --- | --- | --- |
+| Go (the version in `go.mod`) | Yes | Builds and runs the bot: `brew install go` |
+| [just](https://github.com/casey/just) | Yes | Runs the recipes and loads `.env`: `brew install just` |
+| [`pi`](https://pi.dev) | Yes | The agent runtime. Must be on `PATH`, or set `PI_BIN` |
+| A Claude account | Yes | pi logs in with it |
+| `whisper-cpp` and `ffmpeg` | For voice | Transcribes voice messages: `brew install whisper-cpp ffmpeg` |
+
+Run `just` in the repository to list the recipes. They all load `.env` automatically.
+
+## Set up Telegram
+
+<Steps>
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) (`/newbot`) and copy the token.
+
+2. In BotFather, run `/setprivacy`, pick your bot, and choose **Disable**. This lets the bot see every message in the group, not only commands and mentions.
+
+3. Create a group, open its settings, and turn on **Topics**. That makes it a forum supergroup.
+
+4. Add the bot to the group and make it an **admin** with **Manage Topics** and **Pin Messages**. It needs these to create a topic for each directory and to pin its summary.
+
+</Steps>
+
+## Configure
+
+<Steps>
+
+1. Copy the example config:
+
+   ```fish
+   cp .env.example .env
+   ```
+
+2. Set `TELEGRAM_BOT_TOKEN` in `.env`. Leave `CHAT_ID` and `USERS` empty for now.
+
+3. Start the bot in **discovery mode**:
+
+   ```fish
+   just dev
+   ```
+
+   While `CHAT_ID` or `USERS` is empty, the bot doesn't reply. It only logs `chat_id` and `user_id` for every message it sees. Have each family member send a message in the group.
+
+4. Stop the bot with Ctrl+C and fill in `.env`:
+
+   ```
+   CHAT_ID=-100xxxxxxxxxx
+   USERS=111111111:Alice,222222222:Bob
+   ```
+
+   `USERS` is the allowlist. The bot ignores everyone else, and every chat other than `CHAT_ID`. The names are the ones the agent sees and uses.
+
+</Steps>
+
+## Log pi in
+
+The bot runs pi with its own config dir, `./data/pi-agent`, so your normal `~/.pi` login isn't used. Log in there once:
+
+```fish
+just login
+```
+
+In pi, run `/login`, pick Anthropic, finish the login, and quit.
+
+## Run
+
+```fish
+just dev      # run from source
+just debug    # the same, with debug logs
+just run      # build ./familybot and run it
+```
+
+On start, the bot registers its [commands](/reference/commands/) in the group and logs `started` with its username and model.
+
+Next: the [quick start](/start/quick-start/), and optionally a [persona](/guides/persona/), [voice messages](/guides/voice-messages/), and [backups](/guides/backups/).

@@ -1,0 +1,39 @@
+---
+title: Backups
+description: Nightly database snapshots, keeping them off the machine, and restoring.
+---
+
+While the bot runs, it writes a snapshot of `familybot.db` to `BACKUP_DIR` once a night.
+
+## How it works
+
+- Every 10 minutes, the bot checks whether the newest backup is older than the last 03:00 in the configured `TIMEZONE`. If it is, it takes one. A machine that was asleep or off at night catches up as soon as the bot runs again.
+- Snapshots use SQLite's `VACUUM INTO`, so they're consistent while the bot keeps writing. Each one is written to a hidden `.partial` file first and renamed when complete.
+- Files are named `familybot-YYYY-MM-DD-HHMMSS.db`. The newest `BACKUP_KEEP` (default 14) are kept, and older ones are deleted.
+
+## Keep them off the machine
+
+The default `BACKUP_DIR` is `./data/backups`, which doesn't survive losing the machine. Point it at iCloud Drive or another disk:
+
+```
+BACKUP_DIR=/Users/you/Library/Mobile Documents/com~apple~CloudDocs/family-bot
+```
+
+When iCloud offloads a file, it leaves a `.<name>.icloud` placeholder. Those still count as backups, so offloading doesn't trigger extra snapshots.
+
+## Take one now
+
+```fish
+just backup
+```
+
+This runs `familybot backup`, which takes one snapshot and exits. It's safe while the bot is running, for example before a risky change.
+
+## Restore
+
+1. Stop the bot.
+2. Delete `data/familybot.db-wal` and `data/familybot.db-shm`.
+3. Copy a backup over `data/familybot.db`.
+4. Start the bot.
+
+Only the database is backed up. `.env` and the pi login (`just login`) have to be set up again on a new machine.

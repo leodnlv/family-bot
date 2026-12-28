@@ -1,0 +1,52 @@
+---
+title: Sandboxing the agent
+description: How pi is locked down so it can act only through family-bot's tools.
+---
+
+The agent is a general-purpose coding agent, run with nearly everything turned off. It can't read or write files, run commands, or load your personal pi setup.
+
+## pi flags
+
+Each worker starts pi like this:
+
+```
+pi --mode rpc
+   --model <PI_MODEL> --thinking <PI_THINKING>
+   --tools 'mcp__familybot__*'
+   --no-extensions --extension builtin:mcp
+   --no-context-files --no-approve
+   --agent-dir data/pi-agent --session-dir data/pi-agent/sessions
+   --session-id topic-<thread>-<gen>
+   --system-prompt <rendered prompt>
+```
+
+- `--tools 'mcp__familybot__*'` allows only family-bot's own tools. The built-in file and shell tools are not available.
+- `--no-extensions` with only `builtin:mcp` loads nothing except the MCP bridge.
+- `--no-context-files` ignores any `AGENTS.md` or similar files.
+- `--no-approve` ignores trust-gated project-local files without asking, since nobody is at a terminal to answer.
+- The working directory is an empty `data/workspace/`.
+- `--agent-dir data/pi-agent` keeps the bot's login, settings, and sessions apart from your own `~/.pi`.
+
+## The tool bridge
+
+At startup, Go writes `data/pi-agent/mcp.json`, which points pi at the local tool server (`TOOLS_ADDR`, default `127.0.0.1:8765`):
+
+```json
+{
+  "mcpServers": {
+    "familybot": {
+      "url": "http://127.0.0.1:8765",
+      "headers": { "Authorization": "Bearer ${FAMILYBOT_TOKEN}" },
+      "exposure": "direct"
+    }
+  }
+}
+```
+
+Each pi process gets its own random `FAMILYBOT_TOKEN` in its environment. On every tool call, Go resolves the token to the topic and to the person whose message triggered the run. That's how a reminder lands in the right topic and a preference is saved for the right person, without trusting the model to say who it is.
+
+Calls with a missing or unknown token are rejected.
+
+## Safety in code
+
+Even with tool access, the agent can't make destructive or structural changes alone. Those go through [confirmations](/concepts/confirmations/). Entry data is validated against the directory template, and user data is HTML-escaped in everything Go renders.

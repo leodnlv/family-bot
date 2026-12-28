@@ -1,0 +1,42 @@
+---
+title: Data directory
+description: What lives in DATA_DIR and what's safe to delete.
+---
+
+All runtime state lives in `DATA_DIR` (default `./data`). It's gitignored, along with `.env`.
+
+```
+data/
+├── familybot.db          SQLite database (WAL mode, plus -wal and -shm files)
+├── persona.md            the family's persona (PERSONA_FILE), optional
+├── backups/              nightly snapshots (BACKUP_DIR), unless pointed elsewhere
+├── whisper/              the whisper model, from just whisper-model
+├── workspace/            the agent's empty working directory
+└── pi-agent/             pi's agent dir, separate from ~/.pi
+    ├── auth.json         the pi login, from just login
+    ├── settings.json
+    ├── mcp.json          rewritten on every start; points pi at the tool server
+    └── sessions/         conversation history, one session per topic generation
+```
+
+## The database
+
+`familybot.db` holds:
+
+- **people**: the family members from `USERS`, with their preferences,
+- **topics**: per-topic pause state and session generation,
+- **settings**: the global pause flag,
+- **directories** and **entries**: the knowledge base, with the pinned summary's message id. Deletes are soft: rows get a `deleted_at` and stay in the file,
+- **pending**: confirmations waiting for a button press,
+- **reminders**: scheduled one-off and repeating reminders,
+- **reminder_log**: which directory reminders were already sent, pruned after about 400 days.
+
+Schema changes are migrations in `internal/store/store.go`, applied in order on start.
+
+## What's safe to delete
+
+- `pi-agent/sessions/` forgets every conversation, like a `/reset` in every topic. The knowledge base stays.
+- `whisper/` only costs a re-download.
+- `pi-agent/mcp.json` is rewritten on the next start.
+
+Deleting `familybot.db` deletes everything the family has stored. [Back it up](/guides/backups/) first.

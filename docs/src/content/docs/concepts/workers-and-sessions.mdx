@@ -1,0 +1,33 @@
+---
+title: Workers and sessions
+description: One pi process per topic, how messages are batched, and how conversations persist.
+---
+
+## One worker per topic
+
+Each topic (General included) gets its own worker with its own pi process:
+
+- The worker starts on the first message in the topic.
+- It's stopped after **15 minutes** idle, and started again on the next message.
+- Messages in the same topic run one at a time. Different topics run in parallel.
+- One agent run may take up to **5 minutes**. After that, the bot posts an error in the topic.
+
+## Batching
+
+When messages arrive while the agent is busy, they wait in the topic's inbox (up to 100). When the current run ends, everything waiting is sent as one batch, one header per message, and the agent answers them as a whole. This is how a quick "Bob — March 14" followed by "and Alice is May 2" ends up as one reply.
+
+## Sessions
+
+Conversation history is kept by pi in `data/pi-agent/sessions/`. Each topic's session id is `topic-<thread>-<gen>`, so a worker that restarts after being idle picks up the same conversation.
+
+[`/reset`](/guides/pausing-and-resetting/#reset) bumps `gen`, which starts a fresh session for that topic. Old sessions stay on disk.
+
+## What's read on start
+
+The system prompt is rendered each time a worker starts. It includes:
+
+- the [rules](/guides/persona/) shared by every family,
+- the people from `USERS` and their saved preferences,
+- the family's [persona](/guides/persona/).
+
+So a change to the persona or to someone's preferences applies in a topic after its worker restarts.

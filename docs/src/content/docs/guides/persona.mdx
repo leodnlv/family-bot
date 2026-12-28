@@ -1,0 +1,44 @@
+---
+title: Persona
+description: Give the bot a name, a personality, and a reply language.
+---
+
+The system prompt has two parts:
+
+- **Rules** (`internal/prompt/system.md`): behavior that's the same for every family, such as when to stay silent, how to use the tools, formatting, and confirmations.
+- **Persona** (`PERSONA_FILE`, default `data/persona.md`): your family's plain-text file, appended as the "Family customization" section.
+
+The persona sets the bot's name, personality, tone, and reply language. It can't override the rules about tools, confirmations, staying silent, or formatting.
+
+## Write one
+
+Start from the example in the repository:
+
+```fish
+cp persona.example.md data/persona.md
+```
+
+The example makes a sassy but compliant bot named Ботя that always replies in Russian:
+
+```text
+Your name is Ботя. People may also call you Ботик or бот.
+
+You understand Russian and English fully. Always reply in Russian, even when the message is in English.
+
+# Personality
+You are sassy but compliant. You roll your eyes, sigh and tease, and then you do exactly what was asked, correctly and right away.
+…
+```
+
+Things worth setting:
+
+- **Name and nicknames**, so the bot knows when it's being addressed.
+- **Reply language**. Without one, the bot replies in the language of each message. The same language is used for directory titles, summary lines, and reminder texts.
+- **Tone**, with examples of short reactions.
+- **Limits on the tone**, such as "drop the jokes when someone is upset".
+
+Without a persona file, or with an empty one, the bot uses a neutral default: "Your name is Bot", warm, friendly, and to the point.
+
+## When changes apply
+
+The file is read each time a topic's worker starts. An edit applies in a topic after its worker has sat idle for 15 minutes, or right after `/reset` in that topic.

@@ -1,0 +1,19 @@
+{
+  "name": "family-bot-docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@astrojs/check": "latest",
+    "@astrojs/starlight": "~0.42.11",
+    "astro": "^7.3.8",
+    "lucode-starlight": "^1.0.0",
+    "typescript": "^6.0.3"
+  }
+}

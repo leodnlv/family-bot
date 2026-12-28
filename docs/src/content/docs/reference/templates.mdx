@@ -1,0 +1,87 @@
+---
+title: Directory templates
+description: Field types, summary layout, reminder rules, and the functions available in line templates.
+---
+
+Every [directory](/guides/directories/) has a template. The agent writes it when it proposes a directory or a template change, and Go validates it before posting the confirmation. You don't write templates by hand, but knowing the format helps you ask for what you want.
+
+```json
+{
+  "fields": [
+    { "name": "name", "type": "text", "required": true },
+    { "name": "birthday", "type": "annual_date", "required": true },
+    { "name": "notes", "type": "text" }
+  ],
+  "summary": {
+    "sort": "next:birthday",
+    "line": "<b>{{.name}}</b> — {{date .birthday}} ({{when .birthday}}){{if age .birthday}}, turns {{age .birthday}}{{end}}"
+  },
+  "reminders": [
+    { "field": "birthday", "days_before": [3, 0], "at": "09:00", "text": "🎂 {{.name}}'s birthday is {{when .birthday}}" }
+  ]
+}
+```
+
+## Fields
+
+| Key | Description |
+| --- | --- |
+| `name` | Lowercase snake_case, up to 32 characters, unique in the template |
+| `type` | One of the types below |
+| `required` | Entries without this field are rejected |
+| `options` | Allowed values, for `enum` only |
+| `description` | A short hint shown in the confirmation preview |
+
+### Types
+
+| Type | Stored as | Notes |
+| --- | --- | --- |
+| `text` | string | |
+| `number` | number | Numeric strings are accepted |
+| `bool` | boolean | `true`/`false` strings are accepted. Shown as yes/no |
+| `date` | `YYYY-MM-DD` | A one-time date |
+| `annual_date` | `MM-DD` or `YYYY-MM-DD` | Recurs every year, like a birthday. The year is optional and enables `age`. Feb 29 falls on Feb 28 in non-leap years |
+| `enum` | string | Must match one of `options`, case-insensitively. Stored with the option's spelling |
+| `list` | list of strings | A single string becomes a one-item list |
+
+## Summary
+
+`summary` controls the pinned message in the directory topic.
+
+- `sort`: `<field>` for ascending, `-<field>` for descending, or `next:<field>` for upcoming-first on a `date` or `annual_date` field. Entries without the field go last. Without `sort`, entries are listed in the order they were added.
+- `line`: a [Go template](https://pkg.go.dev/text/template) for one entry, rendered as Telegram HTML. Fields are `{{.field}}`, and their values are HTML-escaped. Without `line`, the default joins all present fields with ` · `, with the first in bold.
+
+## Reminder rules
+
+Each rule in `reminders` posts a message in the directory's topic.
+
+| Key | Description |
+| --- | --- |
+| `field` | A `date` or `annual_date` field |
+| `days_before` | One or more offsets from 0 to 365. `0` means on the day |
+| `at` | Local time `HH:MM`. Default `09:00` |
+| `text` | Message template, with the same syntax and functions as `summary.line`. Posted with a `⏰` prefix |
+
+See [Reminders](/guides/reminders/#directory-reminders) for how they fire.
+
+## Functions
+
+These work in `summary.line` and in reminder `text`. They're evaluated when the line is rendered, so in a reminder "today" means the day it's posted.
+
+| Function | Result |
+| --- | --- |
+| `date .f` | The date as `Mar 14` |
+| `days .f` | Calendar days until the next occurrence of an `annual_date` (0 = today) |
+| `when .f` | `today`, `tomorrow`, or `in N days` for an `annual_date` |
+| `age .f` | The age reached at the next occurrence of an `annual_date` with a known year, or 0 |
+| `join .f` | A list joined with `, ` |
+
+## Validation
+
+A template is rejected, and the agent sees the error and can fix it, when:
+
+- it has no fields, or a field name is invalid or repeated,
+- a type is unknown, or an `enum` has no options,
+- `summary.sort` names an unknown field, or uses `next:` on a field that isn't a date,
+- `summary.line` doesn't parse or fails on sample data, or a reminder `text` is empty or doesn't parse,
+- a reminder's `field` isn't a date, `days_before` is empty or out of range, or `at` isn't `HH:MM`.

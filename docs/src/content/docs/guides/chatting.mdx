@@ -1,0 +1,49 @@
+---
+title: Chatting with the bot
+description: What the bot sees, when it replies, and when it stays silent.
+---
+
+The bot is a member of the group. With privacy mode off, it receives every message from the people in `USERS`, in every topic.
+
+## When it replies
+
+The agent replies when a message is addressed to it (by its persona name, a nickname, or just "bot"), asks something it can help with, or clearly expects its input. When family members are talking to each other, it answers with exactly `NO_REPLY`, and Go posts nothing. When in doubt, it stays silent.
+
+Replies are short: one or two lines, formatted with Telegram HTML. Long replies are split at Telegram's message limit.
+
+## What the agent sees
+
+Every message reaches the agent with a header line:
+
+```
+[from: Alice | topic: 🎂 Birthdays (directory: birthdays) | Wed 2026-12-03 17:04 Europe/Amsterdam]
+Bob — March 14
+```
+
+The header can also carry:
+
+- `reply_to: …`: the text of the message being replied to, cut to 200 characters. Replies to a voice message carry its transcript.
+- `voice, transcribed`: the text is an automatic [transcript](/guides/voice-messages/), with a caption if there was one.
+
+The current time in the header is how the agent works out "Friday" or "tomorrow".
+
+## Topics
+
+Each topic has its own conversation. In a directory topic, messages are usually about that directory, but every directory can be read and changed from any topic, General included.
+
+Messages in the same topic are handled one at a time. If several arrive while the agent is busy, they're sent together as one batch and answered as a whole. Different topics run in parallel. See [Workers and sessions](/concepts/workers-and-sessions/).
+
+While the agent works, the bot shows "typing…" in the topic.
+
+## What it ignores
+
+- Messages from anyone not in `USERS`, and from any chat other than `CHAT_ID`. These are logged as `ignored update`.
+- Messages with no text, caption, or audio, such as a photo or sticker without a caption. For photos and documents with a caption, only the caption is passed on. See [Limitations](/reference/limitations/).
+
+## Preferences
+
+When someone states a lasting preference ("use metric units for me"), the agent saves it with `set_preference` for the person who sent the message. Preferences are listed per person in the system prompt, so they apply from the next worker start.
+
+## Button presses and events
+
+When someone presses a confirmation button or answers a question, the agent gets an `[event]` message in that topic, such as `Alice confirmed: directory "birthdays" created…`. It acts on it only if there's follow-up work, like adding the entries you asked for once their directory exists.

@@ -1,0 +1,32 @@
+---
+title: Pausing and resetting
+description: Silence the bot in a topic or everywhere, and start a fresh conversation.
+---
+
+## Pause
+
+| Command | Effect |
+| --- | --- |
+| `/pause` | Stop replying in this topic |
+| `/resume` | Resume replying in this topic |
+| `/pause_all` | Stop replying everywhere |
+| `/resume_all` | Resume replying everywhere |
+
+A global pause wins over a topic's own state: `/resume` in a topic doesn't bring the bot back while `/pause_all` is on.
+
+While a topic is paused:
+
+- Messages aren't sent to the agent. The bot keeps the last 30 of them in memory. With the next message after you resume, they're passed to the agent as context ("Messages sent while you were paused"), so it knows what happened. The buffer is lost if the bot restarts.
+- Button-press events aren't sent to the agent. The buttons themselves still work.
+- [Reminders](/guides/reminders/) are still posted.
+- Commands still work, except `/newdir`, which goes to the agent and is buffered like any other message.
+
+## Reset
+
+`/reset` starts a fresh conversation in the current topic. The bot:
+
+1. bumps the topic's session generation, so the next message starts a new pi session (`topic-<thread>-<gen>`),
+2. stops the topic's worker,
+3. drops any buffered paused messages.
+
+The knowledge base, reminders, and preferences are untouched. Only the conversation history is forgotten. A reset also makes the next worker re-read the [persona](/guides/persona/).

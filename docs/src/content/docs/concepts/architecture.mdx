@@ -1,0 +1,45 @@
+---
+title: Architecture
+description: The pieces of family-bot and how a message flows through them.
+---
+
+```
+Telegram ──long poll──▶ telegram.Bot ──▶ agent.Pool ──stdio JSONL──▶ pi --mode rpc (one per topic)
+                            │                                             │
+                            │                          MCP over HTTP (bearer token per process)
+                            ▼                                             ▼
+                      kb.Service ◀──────────────────────────────── tools.Server (127.0.0.1:8765)
+                      reminders.Scheduler                                 │
+                            └──────────────▶ store (SQLite) ◀─────────────┘
+```
+
+## Components
+
+| Package | Responsibility |
+| --- | --- |
+| `telegram` | Long polling, the allowlist, commands, buttons, pins, the typing indicator, the paused-message buffer, and message splitting |
+| `agent` | One `pi --mode rpc` process per topic, spoken to over stdio JSONL; idle reaping and per-process caller tokens |
+| `tools` | The MCP server the agent calls; it also writes pi's `mcp.json` |
+| `kb` | Templates, validation, annual dates, summary rendering, and pending confirmations |
+| `reminders` | The scheduler for template-rule and ad-hoc reminders |
+| `store` | SQLite (pure Go, no cgo) with ordered migrations |
+| `backup` | Nightly `VACUUM INTO` snapshots with catch-up and pruning |
+| `transcribe` | HTTP client for a local whisper.cpp server |
+| `prompt` | The system prompt template, persona loading, and message headers |
+
+## A message, end to end
+
+1. `telegram.Bot` receives the update. It drops anything from outside `CHAT_ID` or from people not in `USERS`, handles commands itself, and [transcribes](/guides/voice-messages/) audio.
+2. It wraps the text in a header (sender, topic, local time, reply, voice flag). If the topic is [paused](/guides/pausing-and-resetting/), it buffers the message and stops there.
+3. `agent.Pool` hands the message to the topic's [worker](/concepts/workers-and-sessions/) and starts a pi process if none is running.
+4. The agent calls tools such as `kb_search` or `kb_upsert_entry` over MCP. The bearer token in each call tells Go which topic and which person the call belongs to.
+5. `kb.Service` validates and stores the change, then re-renders the pinned summary.
+6. The agent's final text is posted as HTML, unless it's exactly `NO_REPLY`. If Telegram rejects the HTML, the text is sent again as plain text.
+
+## Deterministic output
+
+Pinned summaries, reminder texts, confirmation previews, and `/dirs` and `/reminders` are rendered by Go from templates and data. No model call is involved, so they're fast and can't hallucinate. The model only writes conversational replies and the templates themselves, and templates are validated before they're proposed.
+
+## Time
+
+Everything uses the configured `TIMEZONE` (default `Europe/Amsterdam`), never the machine's local zone. Date math is tested across DST changes and Feb 29.

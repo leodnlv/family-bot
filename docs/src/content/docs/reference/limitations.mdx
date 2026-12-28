@@ -1,0 +1,14 @@
+---
+title: Caveats and limitations
+description: Known limitations and work that isn't done yet.
+---
+
+- **No photos or documents**: messages are read as text only. A photo or document without a caption is ignored, and with a caption only the caption is passed on. Images are planned to go to the agent as image input, and text documents to be inlined with a size cap.
+- **Pending actions don't expire**: a confirmation button keeps working until someone presses it, however old it is.
+- **No Docker setup yet**: there's no `Dockerfile` or `docker-compose.yml`. The plan is a static Go binary on `node:22-slim` with a pinned pi, running as non-root with a read-only root filesystem and `/data` as the only writable volume. `BACKUP_DIR` will need to be mounted from the host, or backups stay inside the container.
+- **One group only**: the bot serves exactly one chat (`CHAT_ID`) and the people in `USERS`. Everyone else is ignored.
+- **Voice blocks other updates**: transcription runs on the update handler, so other messages wait while a clip is transcribed.
+- **Paused messages live in memory**: the up-to-30 buffered messages per paused topic are lost on restart.
+- **Late reminders are dropped**: a reminder missed by more than 24 hours, for example because the machine was off, is skipped.
+- **Persona and preference changes aren't instant**: they apply when a topic's worker restarts, after 15 idle minutes or `/reset`.
+- **No usage cap**: every reply is a Claude call through your pi login, with no spending limit. Watch your usage.

@@ -1,0 +1,35 @@
+---
+title: Overview
+description: What family-bot is and how the Go service and the Claude agent split the work.
+---
+
+family-bot is a Telegram assistant for a small family. It lives in one private supergroup with **Topics** turned on. It keeps a structured knowledge base of "directories" (birthdays, for example), gives each directory its own topic with a pinned summary, sends reminders, and chats in natural language.
+
+The bot's name, personality, and reply language come from a [persona file](/guides/persona/) that each family writes for itself.
+
+## How it works
+
+A Go service receives updates from Telegram by long polling. For each topic it runs a [pi](https://pi.dev) worker process in RPC mode, backed by Claude. The agent can't read files or run commands. All it can do is call the tools the Go service exposes over MCP.
+
+```
+Telegram ──long poll──▶ telegram.Bot ──▶ agent.Pool ──stdio JSONL──▶ pi --mode rpc (one per topic)
+                            │                                             │
+                            │                          MCP over HTTP (bearer token per process)
+                            ▼                                             ▼
+                      kb.Service ◀──────────────────────────────── tools.Server (127.0.0.1:8765)
+                      reminders.Scheduler                                 │
+                            └──────────────▶ store (SQLite) ◀─────────────┘
+```
+
+The split is strict:
+
+- **Go owns state and output.** It stores everything in SQLite, renders pinned summaries and reminder texts from templates, and applies destructive changes only after someone presses a confirmation button.
+- **Claude owns understanding.** It reads the conversation, decides whether to reply, turns "Bob's birthday is March 14" into a `kb_upsert_entry` call, and writes the short replies.
+
+See [Architecture](/concepts/architecture/) for the details.
+
+## Where to go next
+
+- [Install and configure](/start/installation/) the bot and your Telegram group.
+- Follow the [quick start](/start/quick-start/) to create your first directory.
+- Read [Chatting with the bot](/guides/chatting/) to learn when it replies and when it stays silent.

@@ -1,0 +1,35 @@
+---
+title: family-bot
+description: A Telegram assistant for a family group. It keeps shared lists like birthdays, sends reminders, and chats, powered by Claude through pi.
+template: splash
+pagefind: false
+sidebar:
+  hidden: true
+hero:
+  layout: centered
+  title: A family assistant that lives in your group chat
+  tagline: family-bot sits in a private Telegram group with Topics. It keeps shared lists such as birthdays, pins a summary of each, reminds you before the dates that matter, and answers in plain language.
+  actions:
+    - text: Get started
+      link: /start/installation/
+      variant: primary
+      icon: rocket
+    - text: How it works
+      link: /start/overview/
+      variant: secondary
+      icon: right-arrow
+---
+
+## Philosophy
+
+1. **It's a member of the chat, not a chatbot window.** The bot sees every message in the group and stays quiet unless it's addressed or can clearly help.
+2. **The data is structured, the talk is natural.** You say "Bob's birthday is March 14". The bot stores it as a typed entry in a directory, and the pinned summary and reminders are rendered from that data by Go code, not by the model.
+3. **The code decides what's safe, not the model.** Deleting things, creating directories, and changing templates always go through confirmation buttons. The agent can't touch the filesystem. It acts only through a small set of tools.
+
+## What you get
+
+- **[Directories](/guides/directories/)**: typed lists such as birthdays, each in its own topic with a pinned summary that updates itself.
+- **[Reminders](/guides/reminders/)**: automatic ones from directory dates ("3 days before and on the day"), plus one-off and repeating ones you ask for in chat.
+- **[Voice messages](/guides/voice-messages/)** transcribed by a local whisper.cpp server.
+- **[A persona](/guides/persona/)** you write yourself: the bot's name, personality, and reply language.
+- **[Nightly backups](/guides/backups/)** of the SQLite database, with catch-up after the machine was asleep.

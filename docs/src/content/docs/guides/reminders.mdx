@@ -1,0 +1,46 @@
+---
+title: Reminders
+description: Automatic reminders from directory dates, plus one-off and repeating reminders you ask for.
+---
+
+There are two kinds of reminders. Both are posted by Go, and their text comes from templates or from what you asked for. No model call happens when a reminder fires.
+
+## Directory reminders
+
+A directory's template can have [reminder rules](/reference/templates/#reminder-rules), for example "on `birthday`, 3 days before and on the day, at 09:00". For every entry with that date, the scheduler posts the rule's text in the directory's topic:
+
+```
+⏰ Bob turns 36 in 3 days 🎂
+```
+
+- An `annual_date` field recurs every year. A Feb 29 date is reminded on Feb 28 in non-leap years.
+- A `date` field fires once.
+- Each reminder is posted at most once. A log of sent reminders prevents duplicates after restarts.
+
+You can't cancel these one by one. To change their timing or text, ask the bot to change the template. It proposes the change with buttons.
+
+## One-off and repeating reminders
+
+For anything else, just ask:
+
+```
+remind me Friday to call mom
+every Monday at 8 take out the trash
+```
+
+The agent works out the exact local date and time from the current time in the message header, using 09:00 when you don't give a time. It then calls `reminder_create` and confirms in one line, such as `⏰ Fri, December 5, 09:00 — call mom`.
+
+- The reminder is posted in the topic where you asked for it, signed `— reminder from Alice`.
+- Repeats can be `daily`, `weekly`, `monthly`, or `yearly`. Monthly reminders keep the day of the month and clamp at month ends: Jan 31, then Feb 28, then Mar 31.
+- Times use the configured `TIMEZONE`, and wall-clock times stay the same across daylight saving changes.
+- Times in the past are rejected.
+
+## See and cancel reminders
+
+Run `/reminders` for everything due in the next 30 days. Each scheduled reminder shows its repeat, who set it, and an id like `#12`. Directory reminders show the directory they come from.
+
+You can also ask "what reminders do we have?" or "cancel the trash reminder". The agent uses `reminder_list` and `reminder_cancel`.
+
+## Downtime
+
+The scheduler checks every 30 seconds. If the bot was down when a reminder was due, it's still delivered within 24 hours of its time. After that it's skipped: a one-off reminder is closed, and a repeating one moves on to its next future time.

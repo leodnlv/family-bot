@@ -46,6 +46,9 @@ internal/backup/         nightly `VACUUM INTO` snapshots to BACKUP_DIR with catc
 internal/transcribe/     HTTP client for a local whisper.cpp server (`whisper-server --convert`, ffmpeg does the decoding)
 internal/prompt/         system.md (embedded generic system prompt template), persona.md (default persona),
                          PERSONA_FILE loading, and message envelopes
+docs/                    user documentation site (Astro Starlight + Lucode theme, run with bun); one MDX page per topic in
+                         src/content/docs/, sidebar in astro.config.ts. Deployed to GitHub Pages at family-bot.leodnlv.com
+                         by .github/workflows/docs.yml on pushes to main that touch docs/
 ```
 
 Routing (topics, pause, envelopes, buffering) lives in `telegram/`. The scheduler lives in `reminders/`.
@@ -62,6 +65,8 @@ just check             # go vet + go test
 just backup            # snapshot the DB to BACKUP_DIR now (`familybot backup`)
 just whisper           # run the transcription server for voice messages (set WHISPER_URL); fetches the model if missing
 just whisper-model     # download the whisper model only (needs `brew install whisper-cpp ffmpeg`)
+just docs              # docs site dev server (needs bun)
+just docs-build        # build the docs site into docs/dist
 ```
 
 The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes rather than plain `go run`, which doesn't read `.env`.
@@ -89,6 +94,8 @@ Not done yet:
 - Tests: no router test with a fake pi.
 
 ## Keeping this file up to date
+
+The user-facing docs live in `docs/`. When a change alters behavior users or operators can see (commands, env vars, tools, templates, reminders, setup), update the matching pages in `docs/src/content/docs/` in the same change, and `README.md` if it touches setup. A new page must be added to the `sidebar` in `docs/astro.config.ts`, and `just docs-build` must pass. Internal refactors and test-only changes don't need doc updates.
 
 Update this file in the same change whenever you:
 - add, rename, or remove a package, or change who owns a responsibility (the Layout and Architecture sections)

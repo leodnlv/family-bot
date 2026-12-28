@@ -50,3 +50,11 @@ test:
 check:
     go vet ./...
     go test ./...
+
+# Run the documentation site locally (bun, http://localhost:4321)
+docs:
+    cd docs && bun install && bun run dev
+
+# Build the documentation site into docs/dist
+docs-build:
+    cd docs && bun install && bun run build

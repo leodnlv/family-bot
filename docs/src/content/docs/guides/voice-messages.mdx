@@ -1,0 +1,39 @@
+---
+title: Voice messages
+description: Transcribe voice messages, video notes, and audio files with a local whisper.cpp server.
+---
+
+Voice messages, round video notes, and audio files are transcribed by a local [whisper.cpp](https://github.com/ggml-org/whisper.cpp) server. The server uses ffmpeg to convert Telegram's audio. The audio stays on your machine.
+
+## Set it up
+
+1. Install the tools:
+
+   ```fish
+   brew install whisper-cpp ffmpeg
+   ```
+
+2. Run the server in a second terminal next to the bot:
+
+   ```fish
+   just whisper
+   ```
+
+   It listens on `127.0.0.1:8080` (`WHISPER_PORT`) and detects the language automatically. The first run downloads the `large-v3-turbo` `q5_0` model (about 550 MB) to `data/whisper/`. `just whisper-model` downloads or re-downloads the model without starting the server.
+
+3. Set `WHISPER_URL=http://127.0.0.1:8080` in `.env` and restart the bot.
+
+Without `WHISPER_URL`, the bot answers voice messages with a "not enabled" note.
+
+## How transcripts reach the agent
+
+The transcript replaces the message text, and the header gets a `voice, transcribed` flag. A caption, if there is one, is added as `(caption: …)`. The agent knows transcripts can have misheard words and odd spellings of names, and it asks before saving a name, date, or number that looks garbled.
+
+Recent transcripts (the last 200) are kept in memory, so when someone replies to a voice message, the agent sees its text in `reply_to`.
+
+## Limits
+
+- Recordings longer than 15 minutes are rejected.
+- Files larger than 20 MB are rejected, because Telegram doesn't let bots download them.
+- A recording with no speech is ignored.
+- Transcription runs on the update handler, so other updates wait while a clip is transcribed. The bot shows "typing…" meanwhile.

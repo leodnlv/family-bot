@@ -1,0 +1,39 @@
+---
+title: Development
+description: Build, test, and change family-bot itself.
+---
+
+```fish
+just dev        # go run ./cmd/familybot
+just debug      # the same, with DEBUG=1
+just build      # go build -o familybot ./cmd/familybot
+just test       # go test ./...
+just check      # go vet + go test
+```
+
+Use the `justfile` recipes rather than plain `go run`, which doesn't read `.env`.
+
+## Tests
+
+Tests need no Telegram connection and no pi. They use `t.TempDir()` SQLite databases, fake `UI` and `Sender` implementations, and `httptest` for the MCP server. Keep new tests that way.
+
+## Conventions
+
+- **Schema changes**: add a new string to the end of `migrations` in `internal/store/store.go`. Never edit a migration that has shipped.
+- **New agent tools**: see [Agent tools](/reference/agent-tools/#adding-a-tool).
+- **Destructive or structural actions** go through a pending [confirmation](/concepts/confirmations/) (`kb.Service.propose`). No tool may apply them directly.
+- **Time**: use the configured `Location` everywhere, never `time.Local`. Date math must work across DST and Feb 29.
+- **Telegram output** is HTML. Escape user data. Long messages are split at Telegram's 4096-character limit.
+
+`AGENTS.md` in the repository has the code layout and the status of open work.
+
+## This documentation site
+
+The site lives in `docs/` and is built with [Astro](https://astro.build) and the [Starlight](https://starlight.astro.build) docs framework with the [Lucode](https://github.com/lucas-labs/lucode-starlight-theme) theme, using [Bun](https://bun.sh):
+
+```fish
+just docs           # dev server at http://localhost:4321
+just docs-build     # static build in docs/dist
+```
+
+Pages are MDX files in `docs/src/content/docs/`. The sidebar, header links, and footer are configured in `docs/astro.config.ts`, and a new page must be added to its `sidebar`. Pushes to `main` that touch `docs/` deploy the site to GitHub Pages through `.github/workflows/docs.yml`.

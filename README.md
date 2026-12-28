@@ -2,6 +2,8 @@
 
 A Telegram family assistant that runs in a private group with Topics. It keeps lists such as birthdays and sends reminders. It's built on Claude through [pi](https://pi.dev). See `AGENTS.md` for the design and code layout.
 
+The full documentation is at **[family-bot.leodnlv.com](https://family-bot.leodnlv.com)**. Its source is in [`docs/`](docs/src/content/docs/); run it locally with [Bun](https://bun.sh): `just docs` (dev server at http://localhost:4321) or `just docs-build` (static build in `docs/dist`).
+
 ## Prerequisites
 
 - Go (the version in `go.mod`): `brew install go`

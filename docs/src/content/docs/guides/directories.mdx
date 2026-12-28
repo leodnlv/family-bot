@@ -1,0 +1,55 @@
+---
+title: Directories
+description: Create typed lists, add and edit entries, and keep a pinned summary in each topic.
+---
+
+A directory is a typed list, such as birthdays, gift ideas, or doctors. Each one has:
+
+- a **slug** (lowercase Latin, for example `birthdays`) and a human **title** with an optional emoji,
+- a **[template](/reference/templates/)** with typed fields, a summary layout, and optional reminder rules,
+- its own **topic** in the group, named after the emoji and title,
+- a **pinned summary** in that topic, rendered by Go from the entries.
+
+## Create a directory
+
+Type `/newdir <what>` in any topic, for example `/newdir gift ideas`, or just ask for it in your own words. The agent designs a small template and calls `kb_propose_directory`. The bot posts a preview of the fields and reminder rules with **✅ Create** / **✖️ Cancel**.
+
+Nothing exists until someone presses **Create**. Then the bot creates the topic, pins an empty summary ("Empty for now. Just tell me what to add."), and tells the agent, so it can add any entries you already mentioned.
+
+Titles, summary lines, and reminder texts are written in the reply language from your [persona](/guides/persona/). Slugs and field names stay lowercase Latin.
+
+## Add and edit entries
+
+Say what you want in plain words: "add Bob, March 14", "Bob was born in 1990", "remove Bob's phone". The agent:
+
+1. finds the entry with `kb_search` when it's an update,
+2. converts values to the field's format (an `annual_date` becomes `MM-DD`, or `YYYY-MM-DD` when the year is known),
+3. asks briefly if a required value is missing or ambiguous,
+4. calls `kb_upsert_entry`.
+
+Go validates the data against the template and rejects unknown fields, bad dates, or enum values outside the options. An update changes only the fields it names, and setting a field to `null` removes it.
+
+After a change, the bot confirms in one short line and re-renders the pinned summary. If the summary message was deleted, it's posted and pinned again.
+
+## Ask questions
+
+"When is Bob's birthday?" or "whose birthday is next?" makes the agent call `kb_search`. It doesn't answer from memory, because the data may have changed. Search matches entries that contain every word of the query, case-insensitively, in any field.
+
+## The pinned summary
+
+The summary shows the directory title, the entry count, and one line per entry. The template controls the [order and line format](/reference/templates/#summary). Lines use functions such as `when` ("in 3 days") and `age` ("turns 36"), so the summary is re-rendered on every change. If it grows past about 3,900 characters, it ends with "…and N more".
+
+## Change the template
+
+Ask for it ("also track their phone numbers", "remind me a week before too"). The agent sends the whole new template with `kb_propose_template_change`, and the bot posts it with **✅ Apply** / **✖️ Cancel**. Existing entry data is kept as it is.
+
+## Delete entries and directories
+
+Deleting always goes through buttons:
+
+- `kb_delete_entry` posts the entry's line with **🗑 Delete** / **✖️ Keep**.
+- `kb_delete_directory` asks to delete the directory, all of its entries, and its topic, with **🗑 Delete directory** / **✖️ Keep**.
+
+The agent never says something is deleted before the confirmation event arrives. See [Confirmations](/concepts/confirmations/).
+
+Run `/dirs` to list all directories with their entry counts.

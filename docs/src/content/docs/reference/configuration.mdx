@@ -1,0 +1,42 @@
+---
+title: Configuration
+description: Every environment variable family-bot reads.
+---
+
+family-bot reads its config only from environment variables. With `just`, they come from `.env` in the repository root. Start from `.env.example`.
+
+## Required
+
+| Var | Description |
+| --- | --- |
+| `TELEGRAM_BOT_TOKEN` | The token from [@BotFather](https://t.me/BotFather) |
+| `CHAT_ID` | The group's id, like `-100xxxxxxxxxx`. Empty means discovery mode |
+| `USERS` | The allowlist, as `id:name,id:name`, e.g. `111111111:Alice,222222222:Bob`. Empty means discovery mode |
+
+Find `CHAT_ID` and the user ids with [discovery mode](/start/installation/#configure).
+
+## Optional
+
+| Var | Default | Description |
+| --- | --- | --- |
+| `DATA_DIR` | `./data` | SQLite DB, pi config, and sessions. See [Data directory](/reference/data-directory/) |
+| `PI_BIN` | `pi` | Path to the pi binary |
+| `PI_MODEL` | `anthropic/claude-sonnet-5-5` | Model the agent uses |
+| `PI_THINKING` | `low` | Thinking level |
+| `TIMEZONE` | `Europe/Amsterdam` | IANA zone used for reminders, dates, and backups |
+| `TOOLS_ADDR` | `127.0.0.1:8765` | Address of the local MCP tool server |
+| `PERSONA_FILE` | `<DATA_DIR>/persona.md` | The family's [persona](/guides/persona/). Missing or empty means a neutral default |
+| `WHISPER_URL` | | whisper-server base URL, e.g. `http://127.0.0.1:8080`. Empty means voice is off |
+| `WHISPER_MODEL` | `./data/whisper/ggml-large-v3-turbo-q5_0.bin` | Model for `just whisper` and `just whisper-model` |
+| `WHISPER_PORT` | `8080` | Port for `just whisper` |
+| `BACKUP_DIR` | `<DATA_DIR>/backups` | Where [backups](/guides/backups/) go |
+| `BACKUP_KEEP` | `14` | How many snapshots to keep. Must be a positive number |
+| `DEBUG` | | Set to anything for debug logs, including pi's stderr |
+
+`WHISPER_MODEL` and `WHISPER_PORT` are read only by the `justfile`, not by the bot.
+
+## Telegram requirements
+
+- Bot privacy mode is **off** (`/setprivacy` → Disable in BotFather).
+- The group has **Topics** on.
+- The bot is an **admin** with **Manage Topics** and **Pin Messages**.

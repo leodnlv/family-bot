@@ -1,0 +1,47 @@
+---
+title: Commands
+description: Telegram commands and just recipes.
+---
+
+## Telegram commands
+
+The bot registers these in the group on start, so Telegram suggests them when you type `/`. They work in any topic, and `/command@yourbot` works too.
+
+| Command | What it does |
+| --- | --- |
+| `/newdir <what>` | Ask the agent to design a new directory, e.g. `/newdir birthdays`. See [Directories](/guides/directories/#create-a-directory) |
+| `/dirs` | List directories with entry counts |
+| `/reminders` | Upcoming reminders for the next 30 days |
+| `/pause` | Stop replying in this topic |
+| `/resume` | Resume replying in this topic |
+| `/pause_all` | Stop replying everywhere |
+| `/resume_all` | Resume replying everywhere |
+| `/reset` | Start a fresh conversation in this topic |
+
+Go handles every command except `/newdir` itself, without calling the model. `/newdir` is turned into a request to the agent. See [Pausing and resetting](/guides/pausing-and-resetting/) for how pausing affects each one.
+
+## just recipes
+
+Run these from the repository root. They load `.env` automatically.
+
+| Recipe | What it does |
+| --- | --- |
+| `just dev` | Run from source. Runs in discovery mode while `CHAT_ID` or `USERS` is empty |
+| `just debug` | `just dev` with debug logs |
+| `just build` | Build the binary to `./familybot` |
+| `just run` | Build and run the binary |
+| `just login` | Run pi with the bot's agent dir, to log in with `/login` |
+| `just whisper` | Run the local transcription server, downloading the model first if it's missing |
+| `just whisper-model` | Download, or re-download, the whisper model |
+| `just backup` | Take one database snapshot now (`familybot backup`) |
+| `just test` | `go test ./...` |
+| `just check` | `go vet` and `go test` |
+| `just docs` | Run this documentation site locally |
+| `just docs-build` | Build this documentation site into `docs/dist` |
+
+## Binary
+
+```
+familybot          run the bot (or discovery mode)
+familybot backup   write one snapshot to BACKUP_DIR and exit
+```
