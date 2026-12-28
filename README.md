@@ -58,6 +58,16 @@ just run      # build ./familybot and run it
 
 Try it: in the General topic, type `/newdir birthdays`, or just say "let's track birthdays".
 
+### Persona (optional)
+
+The bot's name, personality and reply language come from `PERSONA_FILE` (default `data/persona.md`), a plain-text file appended to the system prompt. Without it, the bot uses a neutral default persona and replies in whatever language you write in. Start from the example:
+
+```fish
+cp persona.example.md data/persona.md
+```
+
+The bot reads the file each time a topic's worker starts. Edits apply after a worker has sat idle for 15 minutes, or after `/reset` in that topic.
+
 ### Voice messages (optional)
 
 Voice messages, video notes, and audio files are transcribed by a local [whisper.cpp](https://github.com/ggml-org/whisper.cpp) server, which uses ffmpeg to convert Telegram's audio. Run it in a second terminal next to the bot:

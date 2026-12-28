@@ -2,6 +2,9 @@ package prompt
 
 import (
 	_ "embed"
+	"errors"
+	"io/fs"
+	"os"
 	"strings"
 	"text/template"
 	"time"
@@ -12,14 +15,35 @@ import (
 //go:embed system.md
 var systemSource string
 
+//go:embed persona.md
+var DefaultPersona string
+
 var systemTmpl = template.Must(template.New("system").Parse(systemSource))
 
 const NoReply = "NO_REPLY"
 
-func System(people []store.Person) (string, error) {
+func System(people []store.Person, persona string) (string, error) {
 	var b strings.Builder
-	err := systemTmpl.Execute(&b, struct{ People []store.Person }{people})
+	err := systemTmpl.Execute(&b, struct {
+		People  []store.Person
+		Persona string
+	}{people, strings.TrimSpace(persona)})
 	return b.String(), err
+}
+
+// LoadPersona reads the family's persona file, falling back to DefaultPersona when it is missing or blank.
+func LoadPersona(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return DefaultPersona, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(string(data)) == "" {
+		return DefaultPersona, nil
+	}
+	return string(data), nil
 }
 
 type Envelope struct {

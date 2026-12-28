@@ -108,7 +108,11 @@ func run(log *slog.Logger) error {
 			if err != nil {
 				return "", err
 			}
-			return prompt.System(people)
+			persona, err := prompt.LoadPersona(cfg.PersonaFile)
+			if err != nil {
+				return "", fmt.Errorf("persona: %w", err)
+			}
+			return prompt.System(people, persona)
 		},
 		Hooks: tg,
 		Log:   log,

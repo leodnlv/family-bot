@@ -1,6 +1,6 @@
 # family-bot
 
-A Telegram assistant for a two-person family. It runs in one private supergroup that has Topics turned on. The bot keeps a structured knowledge base, called "directories", for things like birthdays. Each directory gets its own topic with a pinned summary. The bot also sends reminders and chats in natural language (it understands Russian and English and always replies in Russian).
+A Telegram assistant for a two-person family. It runs in one private supergroup that has Topics turned on. The bot keeps a structured knowledge base, called "directories", for things like birthdays. Each directory gets its own topic with a pinned summary. The bot also sends reminders and chats in natural language. Its name, personality and reply language come from a per-family persona file.
 
 How it works: a Go service runs `pi --mode rpc` worker processes (Claude) and gives them tools over MCP. It stores everything in SQLite. It is meant to run in Docker on a home Mac mini, using long polling.
 
@@ -25,6 +25,7 @@ Telegram ──long poll──▶ telegram.Bot ──▶ agent.Pool ──stdio 
 - **No LLM in deterministic output.** Pinned summaries and reminder texts are rendered from Go templates.
 - **Voice.** `telegram` downloads voice messages, video notes and audio files, sends them to `transcribe` (whisper-server at `WHISPER_URL`), and passes the transcript to the agent with a `voice, transcribed` header flag. This runs on the update handler, so other updates wait while a clip is transcribed. Transcripts are cached in memory (last 200) so replies to a voice message get its text in `reply_to`.
 - **Backups.** `backup.Backuper` runs next to the reminder scheduler. It checks every 10 minutes and takes a snapshot when the newest one in `BACKUP_DIR` is older than the last 03:00. It counts iCloud's `.<name>.icloud` placeholders as backups. `familybot backup` takes one snapshot and exits.
+- **Prompt = rules + persona.** `system.md` holds behavior that's the same for every family. The family's `PERSONA_FILE` (default `<data>/persona.md`, example in `persona.example.md`) is appended as the "Family customization" section. It's re-read whenever a worker starts.
 - **Silence.** If the agent's final text is exactly `NO_REPLY`, nothing is posted.
 
 ## Layout
@@ -43,7 +44,8 @@ internal/reminders/      scheduler: template rule reminders (deduped via reminde
 internal/store/          SQLite (modernc, no cgo). Migrations live in the ordered `migrations` slice in store.go
 internal/backup/         nightly `VACUUM INTO` snapshots to BACKUP_DIR with catch-up after sleep, and pruning to BACKUP_KEEP
 internal/transcribe/     HTTP client for a local whisper.cpp server (`whisper-server --convert`, ffmpeg does the decoding)
-internal/prompt/         system.md (embedded system prompt template) and message envelopes
+internal/prompt/         system.md (embedded generic system prompt template), persona.md (default persona),
+                         PERSONA_FILE loading, and message envelopes
 ```
 
 Routing (topics, pause, envelopes, buffering) lives in `telegram/`. The scheduler lives in `reminders/`.
@@ -71,7 +73,7 @@ The `justfile` loads `.env` automatically (`set dotenv-load`). Use its recipes r
 ## Conventions
 
 - **Schema changes:** add a new string to the end of `migrations` in `internal/store/store.go`. Never edit migrations that have already shipped.
-- **New agent tools:** register them in `internal/tools/server.go` and put the logic in `kb`/`reminders`/`store`, not in the tool handler. Then document them in `internal/prompt/system.md`, because the model only knows what the prompt tells it.
+- **New agent tools:** register them in `internal/tools/server.go` and put the logic in `kb`/`reminders`/`store`, not in the tool handler. Then document them in `internal/prompt/system.md` (never in a persona file), because the model only knows what the prompt tells it.
 - **Destructive or structural actions** must go through a `pending` confirmation (`kb.Service.propose`). Never let a tool call apply them directly.
 - **Time:** use the configured `Location` (default `Europe/Amsterdam`) everywhere. Don't use `time.Local`. Date math has to work across DST and Feb 29, and there are tests for both.
 - **Telegram output** is HTML. Escape user data. Long messages are split by `telegram`'s splitter (4096-char limit).

@@ -23,6 +23,7 @@ type Config struct {
 	WhisperURL    string
 	BackupDir     string
 	BackupKeep    int
+	PersonaFile   string
 }
 
 func Load() (Config, error) {
@@ -60,6 +61,7 @@ func Load() (Config, error) {
 	}
 	cfg.Location = loc
 
+	cfg.PersonaFile = env("PERSONA_FILE", filepath.Join(cfg.DataDir, "persona.md"))
 	cfg.BackupDir = env("BACKUP_DIR", filepath.Join(cfg.DataDir, "backups"))
 	keep, err := strconv.Atoi(env("BACKUP_KEEP", "14"))
 	if err != nil || keep < 1 {
